@@ -1,5 +1,30 @@
 #include "images.h"
 
-const ext_img_desc_t images[1] = {
-    0
+const ext_img_desc_t images[26] = {
+    { "icon_02", &img_icon_02 },
+    { "icon_03", &img_icon_03 },
+    { "icon_04", &img_icon_04 },
+    { "icon_05", &img_icon_05 },
+    { "icon_06", &img_icon_06 },
+    { "icon_07", &img_icon_07 },
+    { "icon_08", &img_icon_08 },
+    { "icon_09", &img_icon_09 },
+    { "icon_10", &img_icon_10 },
+    { "icon_11", &img_icon_11 },
+    { "icon_12", &img_icon_12 },
+    { "dot_off", &img_dot_off },
+    { "dot_on", &img_dot_on },
+    { "lock", &img_lock },
+    { "star_off", &img_star_off },
+    { "star_on", &img_star_on },
+    { "star_on_20", &img_star_on_20 },
+    { "star_off_20", &img_star_off_20 },
+    { "star_on_24", &img_star_on_24 },
+    { "star_on_52", &img_star_on_52 },
+    { "lock_26", &img_lock_26 },
+    { "back_36", &img_back_36 },
+    { "btn_play_36", &img_btn_play_36 },
+    { "btn_stop_36", &img_btn_stop_36 },
+    { "btn_retry_36", &img_btn_retry_36 },
+    { "btn_next_36", &img_btn_next_36 },
 };

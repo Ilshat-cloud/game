@@ -8,15 +8,13 @@ extern "C" {
 #endif
 
 extern void action_game_start(lv_event_t * e);
-extern void action_change_screen_to_settings(lv_event_t * e);
-extern void action_back_to_main_window(lv_event_t * e);
-extern void action_round_cnt_changed(lv_event_t * e);
+extern void action_level_select(lv_event_t * e);
 extern void action_start_selected_game(lv_event_t * e);
 extern void action_stop_current_game(lv_event_t * e);
+extern void action_back_to_main_window(lv_event_t * e);
+extern void action_retry_level(lv_event_t * e);
+extern void action_continue_to_levels(lv_event_t * e);
 
-
-void set_var_metrics(const char *value);
-const char *get_var_metrics(void);
 #ifdef __cplusplus
 }
 #endif
