@@ -27,6 +27,10 @@ const int STATUSES_COUNT = sizeof(STATUSES) / sizeof(STATUSES[0]);
 
 score_data_t g_score;
 
+// Прототипы локальных функций (реализация ниже)
+static void score_defaults(void);
+static void score_session_finish(uint32_t pct_0_100);
+
 static void score_defaults(void) {
     g_score.points = 0;
     for (int i = 0; i < SCORE_MAX_GAMES; i++) {
@@ -56,13 +60,19 @@ void score_storage_init(void) {
     // g_score.points/unlocked/stars лежат первым блоком — читаем сколько есть
     if (nvs_get_blob(h, NVS_KEY_BLOB, &g_score, &len) != ESP_OK) {
         uint32_t p = 0;
-        if (nvs_get_u32(h, NVS_KEY_POINTS, &p) == ESP_OK) g_score.points = p;
+        if (nvs_get_u32(h, NVS_KEY_POINTS, &p) == ESP_OK) {
+            g_score.points = p;
+        }
         ESP_LOGI(TAG, "No v2 blob, defaults (points=%lu)", (unsigned long)g_score.points);
     } else {
         ESP_LOGI(TAG, "Loaded score: points=%lu", (unsigned long)g_score.points);
         for (int i = 0; i < SCORE_MAX_GAMES; i++) {
-            if (g_score.unlocked[i] < 1) g_score.unlocked[i] = 1;
-            if (g_score.unlocked[i] > 10) g_score.unlocked[i] = 10;
+            if (g_score.unlocked[i] < 1) {
+                g_score.unlocked[i] = 1;
+            }
+            if (g_score.unlocked[i] > 10) {
+                g_score.unlocked[i] = 10;
+            }
         }
     }
     size_t slen = sizeof(g_score.secret_seen);
@@ -74,7 +84,9 @@ void score_storage_init(void) {
 
 void score_storage_save(void) {
     nvs_handle_t h;
-    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
     ESP_ERROR_CHECK(nvs_set_blob(h, NVS_KEY_BLOB, &g_score, sizeof(g_score)));
     ESP_ERROR_CHECK(nvs_set_blob(h, NVS_KEY_SEEN, g_score.secret_seen, sizeof(g_score.secret_seen)));
     ESP_ERROR_CHECK(nvs_set_u32(h, NVS_KEY_POINTS, g_score.points));
@@ -90,35 +102,49 @@ void score_storage_reset(void) {
 const status_def_t *score_current_status(uint32_t points) {
     const status_def_t *cur = &STATUSES[0];
     for (int i = 0; i < STATUSES_COUNT; i++)
-        if (points >= (uint32_t)STATUSES[i].min_points) cur = &STATUSES[i];
+        if (points >= (uint32_t)STATUSES[i].min_points) {
+            cur = &STATUSES[i];
+        }
     return cur;
 }
 
 int score_game_index(int game_state_id) {
-    if (game_state_id < 2 || game_state_id > 12) return -1;
+    if (game_state_id < 2 || game_state_id > 12) {
+        return -1;
+    }
     return game_state_id - 2;
 }
 
 void score_add_result(int game_state_id, int level_1based_10max, int stars_0_3, int points_earned) {
     int gi = score_game_index(game_state_id);
-    if (gi < 0) return;
+    if (gi < 0) {
+        return;
+    }
     if (level_1based_10max == 10) {
         g_score.points += points_earned; // секретка: только очки
         score_storage_save();
         return;
     }
     int level_1based = level_1based_10max;
-    if (level_1based < 1) level_1based = 1;
-    if (level_1based > 9) level_1based = 9;
+    if (level_1based < 1) {
+        level_1based = 1;
+    }
+    if (level_1based > 9) {
+        level_1based = 9;
+    }
     g_score.points += points_earned;
     uint8_t *st = &g_score.stars[gi][level_1based - 1];
-    if (stars_0_3 > *st) *st = (uint8_t)stars_0_3;
+    if (stars_0_3 > *st) {
+        *st = (uint8_t)stars_0_3;
+    }
     // Следующий уровень — только с 2+ звёзд; 9-й с 2+ открывает секретку (10)
     if (stars_0_3 >= 2) {
-        if (level_1based >= g_score.unlocked[gi] && g_score.unlocked[gi] < 9)
+        if (level_1based >= g_score.unlocked[gi] && g_score.unlocked[gi] < 9) {
             g_score.unlocked[gi]++;
-        else if (level_1based == 9 && g_score.unlocked[gi] == 9)
+        }
+        else if (level_1based == 9 && g_score.unlocked[gi] == 9) {
             g_score.unlocked[gi] = 10;
+        }
     }
     score_storage_save();
 }
@@ -132,8 +158,12 @@ void score_session_begin(int game_id_2_12, int level_1_10) {
 }
 
 static void score_session_finish(uint32_t pct_0_100) {
-    if (s_sess_game < 2 || s_sess_game > 12) return;
-    if (pct_0_100 > 100) pct_0_100 = 100;
+    if (s_sess_game < 2 || s_sess_game > 12) {
+        return;
+    }
+    if (pct_0_100 > 100) {
+        pct_0_100 = 100;
+    }
     int stars = (pct_0_100 >= 80) ? 3 : (pct_0_100 >= 50) ? 2 : 1;
     uint32_t points = 40 + pct_0_100 * 5; // 40..540
     score_add_result(s_sess_game, s_sess_level, stars, (int)points);
@@ -154,7 +184,9 @@ void score_session_win(bool win) {
 // true один раз — когда секрет только что открылся (салют уже можно)
 bool score_secret_fresh(int game_state_id) {
     int gi = score_game_index(game_state_id);
-    if (gi < 0) return false;
+    if (gi < 0) {
+        return false;
+    }
     if (g_score.unlocked[gi] >= 10 && !g_score.secret_seen[gi]) {
         g_score.secret_seen[gi] = 1;
         score_storage_save();

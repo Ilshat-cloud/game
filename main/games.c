@@ -10,7 +10,7 @@
 
 static const char *TAG = "games_engine";
 // Инициализация единственного светодиода на IO0
-led_strip_handle_t onboard_led_init(void) {
+static led_strip_handle_t onboard_led_init(void) {
 
     led_strip_config_t strip_config = {
         .strip_gpio_num = ONBOARD_LED_PIN,   // The GPIO that connected to the LED strip's data line
@@ -41,6 +41,24 @@ led_strip_handle_t onboard_led_init(void) {
 // Текущее состояние игры
 game_state_t current_game = GAME_STATE_MENU;
 game_settings_t game_settings = {30, 30, 30, 0, 0}; // Настройки игры по умолчанию
+
+// Прототипы локальных функций (реализация ниже)
+static led_strip_handle_t onboard_led_init(void);
+static void run_neighbor_quench_game(uint8_t total_rounds, uint32_t frequency_ms);
+static void run_flash_game(uint8_t rounds, uint32_t frequency_ms);
+static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms);
+static void run_whack_mole_game(uint32_t duration_seconds, uint32_t frequency_ms);
+static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_sec);
+static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_round, uint32_t game_duration_sec, uint32_t frequency_ms);
+static void run_mirror_game(uint8_t rounds, uint32_t timeout_sec, uint32_t frequency_ms);
+static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_sec, uint32_t frequency_ms);
+static uint16_t apply_circuit_transformation(uint8_t btn_idx, uint16_t current_state);
+static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec, uint32_t frequency_ms);
+static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ticks, uint32_t speed_step_ticks,uint8_t width);
+static uint16_t generate_two_random_dots(uint8_t offset);
+static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms, uint32_t navigator_interval_ms, uint32_t frequency_ms);
+static void UpdateLed(led_strip_handle_t led_strip);
+
 // Заглушка опроса 10 кнопок (возвращает 16-битную маску)
 uint16_t read_arcade_buttons(void) {
     //TODO Здесь в будущем будет опрос пионов GPIO
@@ -52,7 +70,7 @@ void write_arcade_leds(uint16_t led_mask) {
 }
 
 
-void UpdateLed(led_strip_handle_t led_strip);
+static void UpdateLed(led_strip_handle_t led_strip);
 
 // Реализация Игры 2: «Гашение соседей»
 // total_rounds - общее количество раундов
@@ -510,7 +528,9 @@ static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_
             // Время вышло, победа! Подсчитываем сколько свечей выжило
             int survived = 0;
             for (int i = 0; i < 10; i++) {
-                if (candles[i].alive) survived++;
+                if (candles[i].alive) {
+                    survived++;
+                }
             }
             ESP_LOGI(TAG, "=== GAME OVER ===");
             ESP_LOGI(TAG, "Time's up! Survived candles: %d / 10", survived);
@@ -560,7 +580,9 @@ static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_
                 // Проверка: если все 10 свечей потухли — проигрыш
                 bool any_alive = false;
                 for (int i = 0; i < 10; i++) {
-                    if (candles[i].alive) any_alive = true;
+                    if (candles[i].alive) {
+                        any_alive = true;
+                    }
                 }
                 if (!any_alive) {
                     ESP_LOGI(TAG, "=== GAME OVER ===");
@@ -606,7 +628,9 @@ static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_
                     // Вычисляем процент сгорания свечи (от 0.0 до 1.0)
                     // fade_timer растет от 0 до burn_time_ms
                     float burn_progress = (float)candles[i].fade_timer / (float)burn_time_ms;
-                    if (burn_progress > 1.0f) burn_progress = 1.0f;
+                    if (burn_progress > 1.0f) {
+                        burn_progress = 1.0f;
+                    }
 
                     // Яркость падает от 90% в начале до 10% в конце сгорания
                     // 0.9 - (0.8 * burn_progress)
@@ -761,7 +785,9 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                 // Проверка на победу (если все элементы угаданы точно)
                 int exact_hits = 0;
                 for(int i=0; i<code_length; i++) {
-                    if ((feedback_led_mask & (1 << secret_code[i]))) exact_hits++;
+                    if ((feedback_led_mask & (1 << secret_code[i]))) {
+                        exact_hits++;
+                    }
                 }
 
                 if (exact_hits == code_length) {
@@ -773,9 +799,13 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
 
                 // 2. Проверяем частичные совпадения (не на своих местах)
                 for (int i = 0; i < max_inputs_per_round; i++) {
-                    if (input_matched[i]) continue;
+                    if (input_matched[i]) {
+                        continue;
+                    }
                     for (int j = 0; j < code_length; j++) {
-                        if (secret_matched[j]) continue;
+                        if (secret_matched[j]) {
+                            continue;
+                        }
                         if (player_input[i] == secret_code[j]) {
                             blinking_led_mask |= (1 << player_input[i]);
                             secret_matched[j] = true;
@@ -1108,8 +1138,16 @@ static uint16_t apply_circuit_transformation(uint8_t btn_idx, uint16_t current_s
         case 1: { // Правый верхний: меняет местами бит 0 и бит 4
             bool b0 = (new_state & (1 << 0)) != 0;
             bool b4 = (new_state & (1 << 4)) != 0;
-            if (b4) new_state |= (1 << 0); else new_state &= ~(1 << 0);
-            if (b0) new_state |= (1 << 4); else new_state &= ~(1 << 4);
+            if (b4) {
+                new_state |= (1 << 0);
+            } else {
+                new_state &= ~(1 << 0);
+            }
+            if (b0) {
+                new_state |= (1 << 4);
+            } else {
+                new_state &= ~(1 << 4);
+            }
             break;
         }
 
@@ -1123,8 +1161,16 @@ static uint16_t apply_circuit_transformation(uint8_t btn_idx, uint16_t current_s
         case 3: { // Левый нижний: меняет местами бит 2 и бит 4
             bool b2 = (new_state & (1 << 2)) != 0;
             bool b4 = (new_state & (1 << 4)) != 0;
-            if (b4) new_state |= (1 << 2); else new_state &= ~(1 << 2);
-            if (b2) new_state |= (1 << 4); else new_state &= ~(1 << 4);
+            if (b4) {
+                new_state |= (1 << 2);
+            } else {
+                new_state &= ~(1 << 2);
+            }
+            if (b2) {
+                new_state |= (1 << 4);
+            } else {
+                new_state &= ~(1 << 4);
+            }
             break;
         }
 
@@ -1140,8 +1186,12 @@ static uint16_t apply_circuit_transformation(uint8_t btn_idx, uint16_t current_s
             // Для остальных кнопок (5-9 на второй панели) — зеркальные или крестовые переключения соседей
             int target = btn_idx % 10;
             new_state ^= (1 << target);
-            if (target > 0) new_state ^= (1 << (target - 1));
-            if (target < 9) new_state ^= (1 << (target + 1));
+            if (target > 0) {
+                new_state ^= (1 << (target - 1));
+            }
+            if (target < 9) {
+                new_state ^= (1 << (target + 1));
+            }
             break;
         }
     }
@@ -1293,8 +1343,12 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
 // width - ширина волны (от 1 до 3 диодов)
 static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ticks, uint32_t speed_step_ticks,uint8_t width) {
     ESP_LOGI(TAG, "Starting Game 13: Wave Chase (Rounds: %u, Init speed: %lu ticks)", rounds, initial_speed_ticks);
-    if (width < 1) width = 1;
-    if (width > 3) width = 3;
+    if (width < 1) {
+        width = 1;
+    }
+    if (width > 3) {
+        width = 3;
+    }
     TickType_t last_wake_time = xTaskGetTickCount();
     const TickType_t frequency = pdMS_TO_TICKS(10); // Базовый тик логики 10 мс для плавной волны
 
@@ -1385,7 +1439,9 @@ static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ticks, ui
 
                 // Ускоряем волну в новом раунде (но не быстрее 5 тиков)
                 current_speed -= (int32_t)speed_step_ticks;
-                if (current_speed < 5) current_speed = 5;
+                if (current_speed < 5) {
+                    current_speed = 5;
+                }
 
                 current_led_idx = 0;
                 direction = 1;
@@ -1613,7 +1669,7 @@ void games_task(void *pvParameters) {
     }
 }
 
-void UpdateLed(led_strip_handle_t led_strip ){
+static void UpdateLed(led_strip_handle_t led_strip ){
         
     static uint8_t red = 0;
     static uint8_t green = 85;

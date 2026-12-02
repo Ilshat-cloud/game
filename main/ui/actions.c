@@ -15,7 +15,10 @@ static int s_level = 1; // выбранный уровень 1..10 (10 = сек�
 static bool dbg_celebrate = false; // ТЕСТ: салют по тапу на Соседи
 char legend_of_game[200] = { 0 };
 char metrics[100] = { 0 };
-void ui_levels_refresh(int gid);
+// Прототипы локальных функций (реализация ниже)
+static void apply_settings_from_level(int gid, int level);
+static void levels_refresh_timer(lv_timer_t *t);
+static void ui_levels_refresh(int gid);
 const char *get_var_metrics() {
     return metrics;
 }
@@ -105,20 +108,32 @@ void action_back_to_main_window(lv_event_t * e){
 
 
 // Настройка сложности из УРОВНЯ. Формулы — твои, из слайдерной версии.
-void apply_settings_from_level(int gid, int level) {
-    if (level < 1) level = 1;
-    if (level > 10) level = 10; // 10 = секретный
+static void apply_settings_from_level(int gid, int level) {
+    if (level < 1) {
+        level = 1;
+    }
+    if (level > 10) {
+        level = 10; // 10 = секретный
+    }
     int32_t rounds_val   = 5 + level;
     int32_t speed_val    = (level * 100) / 9;
     int32_t duration_val = (level * 100) / 9;
-    if (rounds_val < 1)   rounds_val = 1;
-    if (speed_val < 1)    speed_val = 1;
-    if (duration_val < 1) duration_val = 1;
+    if (rounds_val < 1) {
+        rounds_val = 1;
+    }
+    if (speed_val < 1) {
+        speed_val = 1;
+    }
+    if (duration_val < 1) {
+        duration_val = 1;
+    }
     game_settings.rounds = (rounds_val > 255) ? 255 : (uint8_t)rounds_val;
     game_settings.frequency_ms = 1000U - ((uint32_t)speed_val * 990U) / 100U;
     game_settings.game_duriation_sec = ((uint32_t)duration_val * 120U) / 100U;
     uint32_t dd = (uint32_t)(((level - 1) * 100) / 8);
-    if (dd > 100) dd = 100;
+    if (dd > 100) {
+        dd = 100;
+    }
     switch (gid) {
         case GAME_STATE_CANDLE_SHOOT:
             game_settings.difficulty_level1 = 3000U - (dd * 2200U) / 100U;
@@ -166,10 +181,16 @@ static void levels_refresh_timer(lv_timer_t *t) {
     int gid = (int)(intptr_t)lv_timer_get_user_data(t);
     int gi = score_game_index(gid);
     ESP_LOGI("UI_ACTIONS", "LVLREFRESH gid=%d gi=%d", gid, gi);
-    if (gi < 0) return;
+    if (gi < 0) {
+        return;
+    }
     uint8_t unlocked = g_score.unlocked[gi];
-    if (unlocked < 1) unlocked = 1;
-    if (unlocked > 10) unlocked = 10;
+    if (unlocked < 1) {
+        unlocked = 1;
+    }
+    if (unlocked > 10) {
+        unlocked = 10;
+    }
     lv_obj_t *scr = lv_screen_active();
     uint32_t nc = lv_obj_get_child_count(scr);
     ESP_LOGI("UI_ACTIONS", "LVLREFRESH scr=%p kids=%lu unlocked=%d", (void*)scr, (unsigned long)nc, unlocked);
@@ -181,7 +202,9 @@ static void levels_refresh_timer(lv_timer_t *t) {
         int ww = lv_obj_get_width(c), hh = lv_obj_get_height(c);
         // круг = roughly квадратная кнопка 80..120 (позиции могли двигать в EEZ)
         if (ww >= 80 && ww <= 120 && hh >= 80 && hh <= 120) {
-            if (lv_obj_check_type(c, &lv_button_class) || lv_obj_get_child_count(c) > 0) circles[n++] = c;
+            if (lv_obj_check_type(c, &lv_button_class) || lv_obj_get_child_count(c) > 0) {
+                circles[n++] = c;
+            }
         }
     }
     ESP_LOGI("UI_ACTIONS", "LVLREFRESH circles found: %d", n);
@@ -189,13 +212,17 @@ static void levels_refresh_timer(lv_timer_t *t) {
         int lv = li + 1;
         bool open = (lv <= unlocked);
         uint8_t nstars = open ? g_score.stars[gi][li] : 0;
-        if (nstars > 3) nstars = 3;
+        if (nstars > 3) {
+            nstars = 3;
+        }
         lv_obj_t *imgs[4];
         int m = 0;
         uint32_t cc = lv_obj_get_child_count(circles[li]);
         for (uint32_t i = 0; i < cc && m < 4; i++) {
             lv_obj_t *w = lv_obj_get_child(circles[li], i);
-            if (lv_obj_check_type(w, &lv_image_class)) imgs[m++] = w;
+            if (lv_obj_check_type(w, &lv_image_class)) {
+                imgs[m++] = w;
+            }
         }
         ESP_LOGI("UI_ACTIONS", "LVLREFRESH lv=%d open=%d stars=%d imgkids=%d", lv, open, nstars, m);
         // ОТКРЫТЫЙ КРУГ — БЕЛАЯ РАМКА + БЕЛОЕ СВЕЧЕНИЕ, закрытый — серая
@@ -211,8 +238,12 @@ static void levels_refresh_timer(lv_timer_t *t) {
         int si = 0;
         for (int k = 0; k < m; k++) {
             if (m == 4 && k == 0) {
-                if (open) lv_obj_add_flag(imgs[k], LV_OBJ_FLAG_HIDDEN);
-                else lv_obj_clear_flag(imgs[k], LV_OBJ_FLAG_HIDDEN);
+                if (open) {
+                    lv_obj_add_flag(imgs[k], LV_OBJ_FLAG_HIDDEN);
+                }
+                else {
+                    lv_obj_clear_flag(imgs[k], LV_OBJ_FLAG_HIDDEN);
+                }
             } else {
                 lv_image_set_src(imgs[k], (si < nstars) ? &img_star_on_20 : &img_star_off_20);
                 si++;
@@ -228,22 +259,32 @@ static void levels_refresh_timer(lv_timer_t *t) {
             uint32_t cc2 = lv_obj_get_child_count(b);
             for (uint32_t k = 0; k < cc2; k++) {
                 lv_obj_t *w = lv_obj_get_child(b, k);
-                if (!lv_obj_check_type(w, &lv_image_class)) continue;
+                if (!lv_obj_check_type(w, &lv_image_class)) {
+                    continue;
+                }
                 int ww = lv_obj_get_width(w), hh = lv_obj_get_height(w);
                 ESP_LOGI("UI_ACTIONS", "LVLREFRESH secret child %dx%d", ww, hh);
                 if (ww >= 30 && ww <= 50 && hh >= 38 && hh <= 58) {
-                    if (sopen) lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);
-                    else lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN);
+                    if (sopen) {
+                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);
+                    }
+                    else {
+                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN);
+                    }
                 } else if (ww >= 50 && ww <= 80 && hh >= 50 && hh <= 80) {
-                    if (sopen) lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN);
-                    else lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);
+                    if (sopen) {
+                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN);
+                    }
+                    else {
+                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);
+                    }
                 }
             }
         }
     }
 }
 
-void ui_levels_refresh(int gid) {
+static void ui_levels_refresh(int gid) {
     lv_timer_t *t = lv_timer_create(levels_refresh_timer, 350, (void *)(intptr_t)gid);
     lv_timer_set_repeat_count(t, 1);
 }
@@ -251,7 +292,9 @@ void ui_levels_refresh(int gid) {
 // Выбор уровня на экране Levels (userData кнопки = 1..10, 10 = секретный)
 void action_level_select(lv_event_t * e){
     int lv = (int)(intptr_t)lv_event_get_user_data(e);
-    if (lv < 1 || lv > 10) return;
+    if (lv < 1 || lv > 10) {
+        return;
+    }
     int gi = score_game_index(game_id);
     if (gi >= 0 && lv > g_score.unlocked[gi]) {
         ESP_LOGI("UI_ACTIONS", "level %d locked", lv);

@@ -22,6 +22,10 @@ static int fw_frame = 0;
 static int fw_bursts = 0;
 static uint8_t fw_color = 0;
 
+// Прототипы локальных функций (реализация ниже)
+static void fw_spawn_burst(lv_obj_t *scr);
+static void fw_timer_cb(lv_timer_t *t);
+
 static void fw_spawn_burst(lv_obj_t *scr) {
     // залп из верхней половины экрана
     float cx = 120.0f + (float)(rand() % 560);
@@ -54,23 +58,31 @@ static void fw_timer_cb(lv_timer_t *t) {
         fw_bursts++;
     }
     // бегучка по физическим LED (игра не идёт — шина свободна)
-    if (fw_frame % 3 == 0) write_arcade_leds((uint16_t)(1u << (fw_frame % 10)));
+    if (fw_frame % 3 == 0) {
+        write_arcade_leds((uint16_t)(1u << (fw_frame % 10)));
+    }
 
     for (int i = 0; i < n_parts; i++) {
         fw_part_t *p = &parts[i];
-        if (p->life <= 0) continue;
+        if (p->life <= 0) {
+            continue;
+        }
         p->vy += 0.22f;
         p->x += p->vx;
         p->y += p->vy;
         p->life--;
         lv_obj_set_pos(p->led, (int)p->x, (int)p->y);
         lv_led_set_brightness(p->led, (uint8_t)(LV_LED_BRIGHT_MAX * p->life / p->maxlife));
-        if (p->life <= 0) lv_obj_delete(p->led);
+        if (p->life <= 0) {
+            lv_obj_delete(p->led);
+        }
     }
     if (fw_frame > 90) {
         write_arcade_leds(0x0000);
         for (int i = 0; i < n_parts; i++) {
-            if (parts[i].life > 0) lv_obj_delete(parts[i].led);
+            if (parts[i].life > 0) {
+                lv_obj_delete(parts[i].led);
+            }
         }
         n_parts = 0; fw_frame = 0; fw_bursts = 0;
         lv_timer_delete(fw_timer);
@@ -80,7 +92,9 @@ static void fw_timer_cb(lv_timer_t *t) {
 }
 
 void celebrate_fireworks(void) {
-    if (fw_timer) return; // уже летит
+    if (fw_timer) {
+        return; // уже летит
+    }
     n_parts = 0; fw_frame = 0; fw_bursts = 0; fw_color = 0;
     ESP_LOGI(TAG, "BOOM scr=%p", (void*)lv_screen_active());
     // первый залп сразу, не ждём таймер
@@ -90,5 +104,7 @@ void celebrate_fireworks(void) {
 }
 
 void levels_after_refresh(int gid) {
-    if (score_secret_fresh(gid)) celebrate_fireworks();
+    if (score_secret_fresh(gid)) {
+        celebrate_fireworks();
+    }
 }
