@@ -32,6 +32,8 @@
     "ui_image_icon_12.c",
     "ui_image_lock.c",
     "ui_image_lock_26.c",
+    "ui_image_skull_64.c",
+    "ui_image_spark_16.c",
     "ui_image_star_off.c",
     "ui_image_star_off_20.c",
     "ui_image_star_on.c",

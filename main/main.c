@@ -3,6 +3,7 @@
 #include "bsp/bsp_uedx80480043_wb_a.h"
 #include "ui.h"
 #include "games.h"
+#include "score_storage.h"
 static const char *TAG = "lvgl_port";
 
 void app_main(void)
@@ -15,6 +16,7 @@ void app_main(void)
         return;
     }
 
+    score_storage_init(); // NVS: очки/звёзды/открытые уровни
     if (bsp_display_lock(-1)) {
         ui_init();
         bsp_display_unlock();

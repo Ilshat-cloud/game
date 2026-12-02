@@ -9,38 +9,40 @@ extern "C" {
 #endif
 
 #define SCORE_MAX_GAMES  11   // 11 playable games (id 2..12 in games.h)
-#define SCORE_MAX_LEVELS 9     // 9 levels per game, as in HTML prototype
+#define SCORE_MAX_LEVELS 9     // 9 levels per game, + secret level 10
 
-// Statuses from HTML prototype (thresholds in points)
 typedef struct {
     int min_points;
-    const char *emoji;   // utf-8, requires cyrillic font in LVGL!
+    const char *emoji;
     const char *name;
 } status_def_t;
 
 extern const status_def_t STATUSES[];
 extern const int STATUSES_COUNT;
 
-// RAM mirror of NVS data
 typedef struct {
-    uint32_t points;                              // total points
-    uint8_t  unlocked[SCORE_MAX_GAMES];            // 1..9 open levels per game
+    uint32_t points;
+    uint8_t  unlocked[SCORE_MAX_GAMES];              // 1..9, 10 = secret open
     uint8_t  stars[SCORE_MAX_GAMES][SCORE_MAX_LEVELS]; // 0..3
+    uint8_t  secret_seen[SCORE_MAX_GAMES];            // 0/1 салют уже показывали
 } score_data_t;
 
 extern score_data_t g_score;
 
-// Init NVS + load (call once in app_main before ui_init)
 void score_storage_init(void);
-// Save whole struct to NVS (call after each finished round)
 void score_storage_save(void);
-// Full reset (for Settings screen "Сбросить прогресс")
 void score_storage_reset(void);
 
-// Helpers (pure RAM, no NVS access)
 const status_def_t *score_current_status(uint32_t points);
 int  score_game_index(int game_state_id); // GAME_STATE_* -> 0..10, -1 if menu
-void score_add_result(int game_state_id, int level_1based, int stars_0_3, int points_earned);
+void score_add_result(int game_state_id, int level_1based_10max, int stars_0_3, int points_earned);
+// Сессия текущей игры (ставится из экшенов, читается движком в GAME_OVER)
+void score_session_begin(int game_state_id, int level_1_10);
+void score_session_hits(uint32_t got, uint32_t total); // попадания из total
+void score_session_avgms(uint32_t avg_ms);             // средняя реакция
+void score_session_win(bool win);                      // победа/поражение
+// true, если секретный уровень только что открылся (и помечаем показанным)
+bool score_secret_fresh(int game_state_id);
 
 #ifdef __cplusplus
 }

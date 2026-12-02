@@ -89,6 +89,9 @@ typedef struct _objects_t {
     lv_obj_t *sl9_0;
     lv_obj_t *sl9_1;
     lv_obj_t *sl9_2;
+    lv_obj_t *secret_btn;
+    lv_obj_t *slock;
+    lv_obj_t *sskull;
     lv_obj_t *obj31;
     lv_obj_t *obj32;
     lv_obj_t *obj33;

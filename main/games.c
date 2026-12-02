@@ -1,4 +1,5 @@
 #include "games.h"
+#include "score_storage.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -134,6 +135,7 @@ static void run_neighbor_quench_game(uint8_t total_rounds, uint32_t frequency_ms
 
             case GAME_OVER:
                 ESP_LOGI(TAG, "Game Over! Final Score: %u / %u", score, total_rounds);
+                score_session_hits((uint32_t)score, (uint32_t)total_rounds);
                 write_arcade_leds(0x0000); // Гасим всё
                 
                 vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS)); // Показываем результат
@@ -215,6 +217,7 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms) {
 
             case FLASH_GAME_OVER: {
                 uint32_t total_time_ms = total_game_ticks * frequency_ms;
+                score_session_avgms(rounds ? total_time_ms / rounds : 9999);
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Completed rounds: %u", rounds);
                 ESP_LOGI(TAG, "Total time: %lu ms (%.2f seconds)", total_time_ms, (float)total_time_ms / 1000.0f);
@@ -364,6 +367,7 @@ static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms) {
             case SIMON_GAME_OVER:
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Reached Level: %u / %u", current_level, max_levels);
+                score_session_hits((uint32_t)current_level, (uint32_t)max_levels);
                 
                 write_arcade_leds(0x03FF); // Мигаем всем для индикации проигрыша
                 vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS)); 
@@ -451,6 +455,7 @@ static void run_whack_mole_game(uint32_t duration_seconds, uint32_t frequency_ms
             case MOLE_GAME_OVER:
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Time's up! Total score (Moles whacked): %lu", score);
+                score_session_hits((uint32_t)score, 20);
                 
                 write_arcade_leds(0x03FF); // Мигаем всем по окончанию
                 vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
@@ -509,6 +514,7 @@ static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_
             }
             ESP_LOGI(TAG, "=== GAME OVER ===");
             ESP_LOGI(TAG, "Time's up! Survived candles: %d / 10", survived);
+            score_session_hits((uint32_t)(survived < 0 ? 0 : survived), 10);
             
             write_arcade_leds(0x03FF);
             vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
@@ -559,6 +565,7 @@ static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_
                 if (!any_alive) {
                     ESP_LOGI(TAG, "=== GAME OVER ===");
                     ESP_LOGW(TAG, "All candles burned out!");
+                    score_session_win(false);
                     write_arcade_leds(0x0000);
                     vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
                     current_game = GAME_STATE_MENU;
@@ -645,6 +652,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
 
     code_state_t c_state = CODE_GENERATE_NEW;
     code_length = (code_length > 7) ? 7 : code_length; // Ограничение длины кода до 7
+    uint32_t cracked_codes = 0;
     uint8_t secret_code[10];    // Массив секретного кода (значения 0..9 для кнопок)
     uint8_t player_input[10];   // Массив текущего ввода игрока
     uint8_t input_count = 0;
@@ -758,6 +766,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
 
                 if (exact_hits == code_length) {
                     ESP_LOGI(TAG, "CODE CRACKED! Generating next code...");
+                    cracked_codes++;
                     c_state = CODE_WIN;
                     break;
                 }
@@ -809,7 +818,8 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                 break;
 
             case CODE_GAME_OVER:
-                ESP_LOGI(TAG, "=== GAME OVER ===");
+                ESP_LOGI(TAG, "=== GAME OVER === (cracked: %lu)", (unsigned long)cracked_codes);
+                score_session_hits(cracked_codes, 3);
                 write_arcade_leds(0x0000);
                 vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
                 current_game = GAME_STATE_MENU;
@@ -909,6 +919,7 @@ static void run_mirror_game(uint8_t rounds, uint32_t timeout_sec, uint32_t frequ
             case MIRROR_GAME_OVER:
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Final Score: %u / %u", score, rounds);
+                score_session_hits(score, rounds);
                 
                 write_arcade_leds(0x03FF);
                 vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
@@ -1067,6 +1078,7 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_sec, uin
             case TL_GAME_OVER: {
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Successful hits: %u", score);
+                score_session_hits(score, score + penalties);
                 ESP_LOGI(TAG, "Total penalties: %u", penalties);
 
                 write_arcade_leds(0x03FF);
@@ -1209,6 +1221,7 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
                 // Общий таймаут игры исчерпан
                 if (game_timer_ticks >= max_game_ticks) {
                     ESP_LOGW(TAG, "Time's up! Circuit failed.");
+                    score_session_win(false);
                     c_state = CIRCUIT_GAME_OVER;
                     break;
                 }
@@ -1235,6 +1248,7 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
                         // Проверяем, совпал ли текущий узор игрока с целевым паттерном
                         if (player_mask == target_mask) {
                             ESP_LOGI(TAG, "CIRCUIT SOLVED SUCCESSFULLY!");
+                            score_session_win(true);
                             c_state = CIRCUIT_VICTORY;
                         }
                     }
@@ -1383,6 +1397,7 @@ static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ticks, ui
             case WAVE_GAME_OVER: {
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Completed all %u rounds! Score: %u, Fails: %u", rounds, score, fails_count);
+                score_session_hits(score, score + fails_count);
 
                 write_arcade_leds(0x03FF);
                 vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
@@ -1512,6 +1527,7 @@ static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms,
             case PN_GAME_OVER: {
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Pilot completed rounds: %u/%u (Fails: %u)", pilot_rounds_completed, rounds, pilot_fails);
+                score_session_hits((uint32_t)pilot_rounds_completed, (uint32_t)rounds);
                 ESP_LOGI(TAG, "Navigator total hits: %u", nav_successes);
 
                 write_arcade_leds(0x03FF);

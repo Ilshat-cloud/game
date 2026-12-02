@@ -1,6 +1,6 @@
 #include "images.h"
 
-const ext_img_desc_t images[26] = {
+const ext_img_desc_t images[28] = {
     { "icon_02", &img_icon_02 },
     { "icon_03", &img_icon_03 },
     { "icon_04", &img_icon_04 },
@@ -27,4 +27,6 @@ const ext_img_desc_t images[26] = {
     { "btn_stop_36", &img_btn_stop_36 },
     { "btn_retry_36", &img_btn_retry_36 },
     { "btn_next_36", &img_btn_next_36 },
+    { "skull_64", &img_skull_64 },
+    { "spark_16", &img_spark_16 },
 };
