@@ -19,6 +19,7 @@ char metrics[100] = { 0 };
 static void apply_settings_from_level(int gid, int level);
 static void levels_refresh_timer(lv_timer_t *t);
 static void ui_levels_refresh(int gid);
+static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt);
 const char *get_var_metrics() {
     return metrics;
 }
@@ -282,6 +283,11 @@ static void levels_refresh_timer(lv_timer_t *t) {
             }
         }
     }
+    {
+        char pbuf[32];
+        snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)score_total_points());
+        ui_refresh_points_chip(lv_screen_active(), pbuf);
+    }
 }
 
 static void ui_levels_refresh(int gid) {
@@ -337,4 +343,18 @@ void action_start_selected_game(lv_event_t * e) {
 void action_stop_current_game(lv_event_t * e) {
     //Возвращаем в меню ожидания
     current_game = GAME_STATE_MENU; 
+}
+
+static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt) {
+    if (lv_obj_check_type(obj, &lv_label_class)) {
+        const char *t = lv_label_get_text(obj);
+        if ((strstr(t, "очков") != NULL)) {
+            lv_label_set_text(obj, txt);
+        }
+        return;
+    }
+    uint32_t cc = lv_obj_get_child_count(obj);
+    for (uint32_t i = 0; i < cc; i++) {
+        ui_refresh_points_chip(lv_obj_get_child(obj, i), txt);
+    }
 }

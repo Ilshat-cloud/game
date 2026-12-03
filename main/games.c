@@ -5,6 +5,7 @@
 #include "freertos/task.h"
 #include "esp_random.h"
 #include <led_strip.h>
+#include "mcp23s17.h"
 
 #define ONBOARD_LED_PIN 0  // Твой пин IO0
 
@@ -59,14 +60,14 @@ static uint16_t generate_two_random_dots(uint8_t offset);
 static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms, uint32_t navigator_interval_ms, uint32_t frequency_ms);
 static void UpdateLed(led_strip_handle_t led_strip);
 
-// Заглушка опроса 10 кнопок (возвращает 16-битную маску)
+// Опрос 10 кнопок через MCP23S17 (CS1): бит (n-1) = 1, пока кнопка n нажата
 uint16_t read_arcade_buttons(void) {
-    //TODO Здесь в будущем будет опрос пионов GPIO
-    return 0; 
+    return mcp23s17_read_buttons();
 }
 
+// Вывод на 10 светодиодов через MCP23S17 (CS0): бит (n-1) = 1 — LED n горит
 void write_arcade_leds(uint16_t led_mask) {
-    // TODO: Вывод маски на физические светодиоды (через GPIO или SPI/I2C драйвер)
+    mcp23s17_write_leds(led_mask);
 }
 
 
@@ -1606,7 +1607,7 @@ void games_task(void *pvParameters) {
     (void)pvParameters; 
     ESP_LOGI(TAG, "Games task started on Core %d", xPortGetCoreID());
     led_strip_handle_t led_strip =onboard_led_init();
-    
+
     led_strip_set_pixel(led_strip, 0, 123, 123, 123);
     led_strip_refresh(led_strip);
     

@@ -4,6 +4,8 @@
 #include "ui.h"
 #include "games.h"
 #include "score_storage.h"
+#include "mcp23s17.h"
+
 static const char *TAG = "lvgl_port";
 
 void app_main(void)
@@ -21,6 +23,17 @@ void app_main(void)
         ui_init();
         bsp_display_unlock();
     }
+
+    // SPI-расширители: кнопки (CS1=IO17) + светодиоды (CS0=IO10), 5 МГц
+    {
+        esp_err_t mcp_ret = mcp23s17_init();
+        if (mcp_ret != ESP_OK) {
+            ESP_LOGE(TAG, "MCP23S17 init failed: %s (games run without hardware)",
+                        esp_err_to_name(mcp_ret));
+        }
+    }
+
+
 
     ESP_LOGI(TAG, "LVGL widgets running, touch GT911 to interact");
     // Создаем задачу игр и привязываем её строго к ЯДРУ 1 (xCoreID = 1)
