@@ -36,6 +36,8 @@ void score_storage_reset(void);
 const status_def_t *score_current_status(uint32_t points);
 int  score_game_index(int game_state_id); // GAME_STATE_* -> 0..10, -1 if menu
 void score_add_result(int game_state_id, int level_1based_10max, int stars_0_3, int points_earned);
+// Суммарный счёт-интегратор по всем играм и уровням (для чипов очков в UI).
+uint32_t score_total_points(void);
 // Сессия текущей игры (ставится из экшенов, читается движком в GAME_OVER)
 void score_session_begin(int game_state_id, int level_1_10);
 void score_session_hits(uint32_t got, uint32_t total); // попадания из total

@@ -588,7 +588,7 @@ static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_
                 if (!any_alive) {
                     ESP_LOGI(TAG, "=== GAME OVER ===");
                     ESP_LOGW(TAG, "All candles burned out!");
-                    score_session_win(false);
+                    score_session_hits(0, 10); // все сгорели = ноль
                     write_arcade_leds(0x0000);
                     vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
                     current_game = GAME_STATE_MENU;
@@ -1272,7 +1272,7 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
                 // Общий таймаут игры исчерпан
                 if (game_timer_ticks >= max_game_ticks) {
                     ESP_LOGW(TAG, "Time's up! Circuit failed.");
-                    score_session_win(false);
+                    score_session_hits(0, 1); // не собрал = ноль
                     c_state = CIRCUIT_GAME_OVER;
                     break;
                 }
