@@ -20,6 +20,7 @@ static int s_level = 1; // выбранный уровень 1..10 (10 = сек�
 static bool dbg_celebrate = false; // ТЕСТ: салют по тапу на Соседи
 char legend_of_game[200] = { 0 };
 char metrics[100] = { 0 };
+char points_text[64] = { 0 }; // буфер переменной points_text из EEZ (чипы очков)
 // Прототипы локальных функций (реализация ниже)
 static void apply_settings_from_level(int gid, int level);
 static void levels_refresh_timer(lv_timer_t *t);
@@ -36,6 +37,15 @@ void set_var_metrics(const char *value) {
 
 const char *get_var_legend_of_game() {
     return legend_of_game;
+}
+
+const char *get_var_points_text() {
+    return points_text;
+}
+
+void set_var_points_text(const char *value) {
+    strncpy(points_text, value, sizeof(points_text) / sizeof(char));
+    points_text[sizeof(points_text) / sizeof(char) - 1] = '\0';
 }
 
 void set_var_legend_of_game(const char *value) {
@@ -246,10 +256,10 @@ static void levels_refresh_timer(lv_timer_t *t) {
         for (int k = 0; k < m; k++) {
             if (m == 4 && k == 0) {
                 if (open) {
-                    lv_obj_add_flag(imgs[k], LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_add_flag(imgs[k], LV_OBJ_FLAG_HIDDEN); // LVGL9: lv_obj_set_hidden(x, true)
                 }
                 else {
-                    lv_obj_clear_flag(imgs[k], LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_clear_flag(imgs[k], LV_OBJ_FLAG_HIDDEN); // LVGL9: lv_obj_set_hidden(x, false)
                 }
             } else {
                 lv_image_set_src(imgs[k], (si < nstars) ? &img_star_on_20 : &img_star_off_20);
@@ -271,19 +281,19 @@ static void levels_refresh_timer(lv_timer_t *t) {
                 }
                 int ww = lv_obj_get_width(w), hh = lv_obj_get_height(w);
                 ESP_LOGI("UI_ACTIONS", "LVLREFRESH secret child %dx%d", ww, hh);
-                if (ww >= 30 && ww <= 50 && hh >= 38 && hh <= 58) {
+                if ((ww >= 30) && (ww <= 50) && (hh >= 38) && (hh <= 58)) {
                     if (sopen) {
-                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(true)
                     }
                     else {
-                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(false)
                     }
-                } else if (ww >= 50 && ww <= 80 && hh >= 50 && hh <= 80) {
+                } else if ((ww >= 50) && (ww <= 80) && (hh >= 50) && (hh <= 80)) {
                     if (sopen) {
-                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(false)
                     }
                     else {
-                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(true)
                     }
                 }
             }
