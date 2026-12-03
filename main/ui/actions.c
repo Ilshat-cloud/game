@@ -1,4 +1,6 @@
 #include "actions.h"
+#include <stdio.h>
+#include <string.h>
 #include "esp_log.h"
 #include "ui.h"
 #include <string.h>
@@ -7,6 +9,9 @@
 #include "score_storage.h"
 #include "images.h"
 #include "celebrate.h"
+#include "legends.h"
+
+uint32_t score_total_points(void); // интегратор из score_storage
 
 extern game_state_t current_game;
 extern game_settings_t game_settings; // Настройки игры по умолчанию
@@ -39,7 +44,7 @@ void set_var_legend_of_game(const char *value) {
 }
 
 void action_game_start(lv_event_t * e){
-    game_id = (int)lv_event_get_user_data(e);
+    game_id = (int)(intptr_t)lv_event_get_user_data(e);
     s_level = 1;
     //TODO получили номер игры и запустили соответствующую функцию игры
     ESP_LOGI("UI_ACTIONS", "Starting game with ID: %d", game_id);
@@ -103,6 +108,7 @@ void action_change_screen_to_settings(lv_event_t * e){
     ESP_LOGI("UI_ACTIONS", "settings screen removed");
 }
 void action_back_to_main_window(lv_event_t * e){
+    (void)e;
     lv_scr_load(objects.main);
 
 }
@@ -311,6 +317,7 @@ void action_level_select(lv_event_t * e){
     score_session_begin(game_id, s_level);
     current_game = (game_state_t)game_id;
     lv_scr_load(objects.game);
+    ui_show_legend(objects.game, game_id, s_level);
 }
 
 // Кнопка "Ещё раз" на экране Result
@@ -320,6 +327,7 @@ void action_retry_level(lv_event_t * e) {
     score_session_begin(game_id, s_level);
     current_game = (game_state_t)game_id;
     lv_scr_load(objects.game);
+    ui_show_legend(objects.game, game_id, s_level);
 }
 
 // Кнопка "Следующий раунд" на экране Result
@@ -337,10 +345,12 @@ void action_start_selected_game(lv_event_t * e) {
     apply_settings_from_level(game_id, s_level);
     score_session_begin(game_id, s_level);
     current_game = (game_state_t)game_id;
+    ui_show_legend(objects.game, game_id, s_level);
 }
 
 // Функция для кнопки "Стоп / Пауза" (вызывается из интерфейса)
 void action_stop_current_game(lv_event_t * e) {
+    (void)e;
     //Возвращаем в меню ожидания
     current_game = GAME_STATE_MENU; 
 }
