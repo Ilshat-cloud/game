@@ -10,6 +10,8 @@
 #include "images.h"
 #include "celebrate.h"
 #include "legends.h"
+#include "ui_mailbox.h"
+#include "legends.h"
 
 uint32_t score_total_points(void); // интегратор из score_storage
 
@@ -17,7 +19,6 @@ extern game_state_t current_game;
 extern game_settings_t game_settings; // Настройки игры по умолчанию
 int game_id=0;
 static int s_level = 1; // выбранный уровень 1..10 (10 = секретный)
-static bool dbg_celebrate = false; // ТЕСТ: салют по тапу на Соседи
 char legend_of_game[200] = { 0 };
 char metrics[100] = { 0 };
 char points_text[64] = { 0 }; // буфер переменной points_text из EEZ (чипы очков)
@@ -62,7 +63,7 @@ void action_game_start(lv_event_t * e){
     switch (game_id) {
         case 2: // GAME_STATE_NEIGHBOR_QUENCH
             set_var_legend_of_game("Гашение соседей:\nГасите соседние ячейки, чтобы полностью выровнять игровое поле.");
-            dbg_celebrate = true; // ТЕСТ: салют при нажатии на Соседи
+            ui_mb_celebrate(); // салют: заявка в ящик, исполнит LVGL-таймер на ядре 0
             break;
         case 3: // GAME_STATE_FLASH
             set_var_legend_of_game("Вспышка:\nРеагируйте мгновенно на световую вспышку!");
@@ -106,10 +107,6 @@ void action_game_start(lv_event_t * e){
     ui_levels_refresh(game_id);
     levels_after_refresh(game_id);
     lv_scr_load(objects.levels);
-    if (dbg_celebrate) { // ТЕСТ: убрать вместе с флагом
-        dbg_celebrate = false;
-        celebrate_fireworks();
-    }
 
 }
 // Экран Settings удалён из проекта — экшен оставлен пустым для линковщика.
