@@ -100,17 +100,17 @@ typedef struct _objects_t {
     lv_obj_t *obj36;
     lv_obj_t *obj37;
     lv_obj_t *obj38;
+    lv_obj_t *obj39;
     lv_obj_t *led_1;
     lv_obj_t *led_2;
     lv_obj_t *led_3;
     lv_obj_t *led_4;
     lv_obj_t *led_5;
-    lv_obj_t *led_6;
     lv_obj_t *led_7;
     lv_obj_t *led_8;
     lv_obj_t *led_9;
+    lv_obj_t *led_6;
     lv_obj_t *led_10;
-    lv_obj_t *obj39;
     lv_obj_t *obj40;
     lv_obj_t *obj41;
     lv_obj_t *obj42;
@@ -126,8 +126,6 @@ typedef struct _objects_t {
     lv_obj_t *obj52;
     lv_obj_t *obj53;
     lv_obj_t *obj54;
-    lv_obj_t *obj55;
-    lv_obj_t *obj56;
 } objects_t;
 
 extern objects_t objects;
