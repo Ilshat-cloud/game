@@ -95,6 +95,9 @@ void action_game_start(lv_event_t * e){
         case 12: // GAME_STATE_PILOT_NAVIGATOR
             set_var_legend_of_game("Штурман и Пилот:\nИгра на идеальную координацию действий и скорость.");
             break;
+        case 13: // GAME_STATE_RHYTHM
+            set_var_legend_of_game("Ритм:\nДержи такт: жми вспыхнувшую кнопку в окно удара, молчи в паузе.");
+            break;
         default:
             set_var_legend_of_game("Что-то пошло не так. Неизвестная игра. Нажмите назад, чтобы вернуться в меню.");
             break;
@@ -172,6 +175,12 @@ static void apply_settings_from_level(int gid, int level) {
         case GAME_STATE_PILOT_NAVIGATOR:
             game_settings.difficulty_level1 = 4000U - (dd * 2500U) / 100U;
             game_settings.difficulty_level2 = 1800U - (dd * 1200U) / 100U;
+            break;
+        case GAME_STATE_RHYTHM:
+            // diff1: стартовый темп в мс (от 1100 мс на 1 ур. до 500 мс на 9 ур.)
+            game_settings.difficulty_level1 = 1100U - (dd * 600U) / 100U;
+            // diff2: предел ускорения в мс (от 500 мс на 1 ур. до 220 мс на 9 ур.)
+            game_settings.difficulty_level2 = 500U - (dd * 280U) / 100U;
             break;
         default:
             game_settings.difficulty_level1 = dd;

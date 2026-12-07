@@ -125,6 +125,18 @@ static const game_legend_t GAME_LEGENDS[] = {
         "ПРАВАЯ половина: БЕЙ вспыхивающие цели, они меняются часто.\n"
         "Пилот дотерпел все этапы, победа. Сорвал баланс, штраф."
     },
+    // [13] Ритм
+    {
+        "Ритм",
+        "Держи такт",
+        "Цель: попасть в максимум ударов и не шуметь между ними.",
+        "Как играть:\n"
+        "Вспыхивает случайная кнопка, это удар метронома."
+        "Жми ЕЁ, пока она горит."
+        "Половина времени между ударами, тишина."
+        "Нажал в тишине или не ту кнопку, фальстарт.\n"
+        "Каждые 4 удара темп быстрее. Выдержи все."
+    },
 };
 
 // Прототипы локальных функций (реализация ниже)
@@ -139,7 +151,7 @@ static char s_pending_text[768];
 static lv_timer_t *s_pending_timer = NULL;
 
 const game_legend_t *legend_for_game(int game_state_id) {
-    if ((game_state_id < 2) || (game_state_id > 12)) {
+    if ((game_state_id < 2) || (game_state_id > 13)) {
         return NULL;
     }
     return &GAME_LEGENDS[game_state_id];
@@ -192,6 +204,11 @@ void legend_describe(int game_id, int level, const game_settings_t *gs, char *bu
                  level, (unsigned)gs->rounds, (unsigned long)gs->difficulty_level2);
     } else if (game_id == GAME_STATE_PILOT_NAVIGATOR) {
         snprintf(line, sizeof(line), "Уровень %d: этапов %u, пилот %lu мс / штурман %lu мс.",
+                 level, (unsigned)gs->rounds,
+                 (unsigned long)gs->difficulty_level1,
+                 (unsigned long)gs->difficulty_level2);
+    } else if ((game_id == 13) || (game_id == (int)GAME_STATE_RHYTHM)) {
+        snprintf(line, sizeof(line), "Уровень %d: ударов %u, темп %lu-%lu мс.",
                  level, (unsigned)gs->rounds,
                  (unsigned long)gs->difficulty_level1,
                  (unsigned long)gs->difficulty_level2);

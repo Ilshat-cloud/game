@@ -59,6 +59,7 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
 static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ticks, uint32_t speed_step_ticks,uint8_t width);
 static uint16_t generate_two_random_dots(uint8_t offset);
 static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms, uint32_t navigator_interval_ms, uint32_t frequency_ms);
+static void run_rhythm_game(uint8_t beats, uint32_t start_interval_ms, uint32_t min_interval_ms, uint32_t frequency_ms);
 static void UpdateLed(led_strip_handle_t led_strip);
 
 // Опрос 10 кнопок через MCP23S17 (CS1): бит (n-1) = 1, пока кнопка n нажата.
@@ -1619,6 +1620,144 @@ static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms,
 
 
 
+
+// Реализация Игры 13: «Ритм» (метроном)
+// beats - ударов в партии (например, 16), start_interval_ms - стартовый темп
+// (например, 900 мс), min_interval_ms - предел ускорения (например, 300 мс),
+// frequency_ms - частота опроса (например, 10 мс).
+static void run_rhythm_game(uint8_t beats, uint32_t start_interval_ms, uint32_t min_interval_ms, uint32_t frequency_ms) {
+    ESP_LOGI(TAG, "Starting Game 13: Rhythm (Beats: %u, Start: %lums, Min: %lums)",
+             beats, start_interval_ms, min_interval_ms);
+
+    TickType_t last_wake_time = xTaskGetTickCount();
+    const TickType_t frequency = pdMS_TO_TICKS(frequency_ms);
+
+    rhythm_state_t r_state = RHYTHM_BEAT;
+
+    uint32_t interval_ms = start_interval_ms;
+    if (interval_ms < 200) {
+        interval_ms = 200;
+    }
+    uint32_t interval_ticks = interval_ms / frequency_ms;
+    if (interval_ticks < 2) {
+        interval_ticks = 2;
+    }
+
+    uint8_t current_beat = 0;
+    uint16_t target_mask = 0;
+    uint32_t ticks_in_phase = 0;
+    uint32_t hits = 0;
+    uint32_t early = 0; // нажатия мимо такта
+    uint32_t late_miss = 0; // удары вообще без нажатия
+    bool beat_hit = false;
+    bool last_button_state_pressed = false;
+
+    while (current_game == GAME_STATE_RHYTHM) {
+        uint16_t pressed_buttons = read_arcade_buttons();
+
+        switch (r_state) {
+            case RHYTHM_BEAT: {
+                ticks_in_phase++;
+
+                // Нажатие в окно удара: строго та кнопка, что горит
+                if ((pressed_buttons > 0) && !last_button_state_pressed) {
+                    last_button_state_pressed = true;
+                    if (pressed_buttons == target_mask) {
+                        if (!beat_hit) {
+                            beat_hit = true;
+                            hits++;
+                            ESP_LOGI(TAG, "Beat %u hit!", current_beat);
+                            // Подтверждение: гасим мишень сразу
+                            write_arcade_leds(0x0000);
+                        }
+                    } else {
+                        // Не та кнопка в окно удара — фальстарт
+                        early++;
+                        ESP_LOGI(TAG, "Wrong button on beat %u", current_beat);
+                    }
+                } else if (pressed_buttons == 0) {
+                    last_button_state_pressed = false;
+                }
+
+                if (ticks_in_phase >= interval_ticks) {
+                    if (!beat_hit) {
+                        late_miss++;
+                        ESP_LOGW(TAG, "Beat %u missed (no press)", current_beat);
+                    }
+                    // Ускорение: каждые 4 удара темп -10%, но не быстрее минимума
+                    if ((current_beat % 4) == 0) {
+                        uint32_t faster = (interval_ms * 9) / 10;
+                        if (faster < min_interval_ms) {
+                            faster = min_interval_ms;
+                        }
+                        interval_ms = faster;
+                        interval_ticks = interval_ms / frequency_ms;
+                        if (interval_ticks < 2) {
+                            interval_ticks = 2;
+                        }
+                    }
+                    ticks_in_phase = 0;
+                    r_state = RHYTHM_PAUSE;
+                }
+                break;
+            }
+
+            case RHYTHM_PAUSE: {
+                ticks_in_phase++;
+
+                // Нажатие в паузе между ударами — фальстарт
+                if ((pressed_buttons > 0) && !last_button_state_pressed) {
+                    last_button_state_pressed = true;
+                    early++;
+                    ESP_LOGI(TAG, "Early press in pause (beat %u)", current_beat);
+                } else if (pressed_buttons == 0) {
+                    last_button_state_pressed = false;
+                }
+
+                // Половину интервала — тишина, затем следующий удар
+                if (ticks_in_phase >= (interval_ticks / 2)) {
+                    if (current_beat >= beats) {
+                        r_state = RHYTHM_GAME_OVER;
+                        break;
+                    }
+                    current_beat++;
+                    ticks_in_phase = 0;
+                    beat_hit = false;
+                    // Мишень удара: случайная кнопка 0..9
+                    int idx = esp_random() % 10;
+                    target_mask = (uint16_t)(1u << idx);
+                    write_arcade_leds(target_mask);
+                    r_state = RHYTHM_BEAT;
+                }
+                break;
+            }
+
+            case RHYTHM_GAME_OVER: {
+                ESP_LOGI(TAG, "=== GAME OVER ===");
+                ESP_LOGI(TAG, "Hits: %lu / %u, early: %lu, missed: %lu",
+                         (unsigned long)hits, beats,
+                         (unsigned long)early, (unsigned long)late_miss);
+                // Чистые попадания минус грязь, минимум 0
+                int32_t clean = (int32_t)hits * 2 - (int32_t)early - (int32_t)late_miss;
+                if (clean < 0) {
+                    clean = 0;
+                }
+                score_session_hits((uint32_t)clean, (uint32_t)(beats * 2));
+
+                write_arcade_leds(0x03FF);
+                vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS));
+
+                write_arcade_leds(0x0000);
+                current_game = GAME_STATE_MENU;
+                break;
+            }
+        }
+
+        vTaskDelayUntil(&last_wake_time, frequency);
+    }
+}
+
+
 // Главная задача диспетчер игр (работает на ядре 1)
 void games_task(void *pvParameters) {
     (void)pvParameters; 
@@ -1679,6 +1818,10 @@ void games_task(void *pvParameters) {
             case GAME_STATE_PILOT_NAVIGATOR:
                 // 10 раундов Пилота, смена задачи Пилота каждые 3000 мс, вспышки Штурмана каждые 1200 мс, опрос 50 мс
                 run_pilot_navigator_game(game_settings.rounds, game_settings.difficulty_level1, game_settings.difficulty_level2, game_settings.frequency_ms); 
+                break;
+            case GAME_STATE_RHYTHM:
+                // 16 ударов, старт 900 мс, предел 300 мс, точность опроса 10 мс
+                run_rhythm_game(game_settings.rounds, game_settings.difficulty_level1, game_settings.difficulty_level2, 10);
                 break;
             default:
                 current_game = GAME_STATE_MENU;

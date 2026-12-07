@@ -6,7 +6,7 @@
 
 static const char *TAG = "score";
 #define NVS_NS "game_score"
-#define NVS_KEY_BLOB "data_v2"
+#define NVS_KEY_BLOB "data_v3" // v3: 12 игр (добавлен Ритм gid 13)
 #define NVS_KEY_SEEN "seen_v1"   // секретки отдельно: старые сейвы не ломаются
 #define NVS_KEY_POINTS "points"
 
@@ -57,13 +57,10 @@ void score_storage_init(void) {
         return;
     }
     size_t len = sizeof(g_score);
-    // g_score.points/unlocked/stars лежат первым блоком — читаем сколько есть
-    if (nvs_get_blob(h, NVS_KEY_BLOB, &g_score, &len) != ESP_OK) {
-        uint32_t p = 0;
-        if (nvs_get_u32(h, NVS_KEY_POINTS, &p) == ESP_OK) {
-            g_score.points = p;
-        }
-        ESP_LOGI(TAG, "No v2 blob, defaults (points=%lu)", (unsigned long)g_score.points);
+    if ((nvs_get_blob(h, NVS_KEY_BLOB, &g_score, &len) != ESP_OK) || (len != sizeof(g_score))) {
+        // Нет актуального сейва (или формат сменился) — чистый сброс, без миграций
+        score_defaults();
+        ESP_LOGI(TAG, "No v3 blob, fresh start");
     } else {
         ESP_LOGI(TAG, "Loaded score: points=%lu", (unsigned long)g_score.points);
         for (int i = 0; i < SCORE_MAX_GAMES; i++) {
@@ -109,7 +106,7 @@ const status_def_t *score_current_status(uint32_t points) {
 }
 
 int score_game_index(int game_state_id) {
-    if (game_state_id < 2 || game_state_id > 12) {
+    if ((game_state_id < 2) || (game_state_id > 13)) {
         return -1;
     }
     return game_state_id - 2;
@@ -158,7 +155,7 @@ void score_session_begin(int game_id_2_12, int level_1_10) {
 }
 
 static void score_session_finish(uint32_t pct_0_100) {
-    if (s_sess_game < 2 || s_sess_game > 12) {
+    if ((s_sess_game < 2) || (s_sess_game > 13)) {
         return;
     }
     if (pct_0_100 > 100) {

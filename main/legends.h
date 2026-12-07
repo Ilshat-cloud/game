@@ -18,7 +18,7 @@ typedef struct {
     const char *how;  // правила (несколько строк через \n)
 } game_legend_t;
 
-// Легенда игры 2..12 из games.h; NULL для menu/reserved.
+// Легенда игр 2..13 из games.h; NULL для menu/reserved.
 const game_legend_t *legend_for_game(int game_state_id);
 
 // Полный текст для UI: имя, цель, правила + строка про текущий уровень

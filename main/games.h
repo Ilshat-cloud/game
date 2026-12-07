@@ -20,6 +20,7 @@ typedef enum {
     GAME_STATE_ELECTRIC_CIRCUIT, // Игра 10: Электрическая цепь (Паттерн)
     GAME_STATE_WAVE_CHASE,       // Игра 11: Погоня за волной
     GAME_STATE_PILOT_NAVIGATOR,  // Игра 12: Штурман и Пилот
+    GAME_STATE_RHYTHM,           // Игра 13: Ритм
     // ... остальные игры
 } game_state_t;
 
@@ -78,6 +79,12 @@ typedef enum {
         WAVE_ROUND_SUCCESS,
         WAVE_GAME_OVER
     } wave_state_t;
+
+typedef enum {
+        RHYTHM_BEAT,      // идёт удар такта: горит мишень, ждём попадание
+        RHYTHM_PAUSE,     // пауза между ударами
+        RHYTHM_GAME_OVER
+    } rhythm_state_t;
     
 // Функция опроса кнопок (заглушка, возвращает битовую маску 10 кнопок)
 uint16_t read_arcade_buttons(void);
