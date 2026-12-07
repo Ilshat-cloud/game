@@ -6,6 +6,7 @@
 #include "esp_random.h"
 #include <led_strip.h>
 #include "mcp23s17.h"
+#include "ui_mailbox.h"
 
 #define ONBOARD_LED_PIN 0  // Твой пин IO0
 
@@ -60,14 +61,30 @@ static uint16_t generate_two_random_dots(uint8_t offset);
 static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms, uint32_t navigator_interval_ms, uint32_t frequency_ms);
 static void UpdateLed(led_strip_handle_t led_strip);
 
-// Опрос 10 кнопок через MCP23S17 (CS1): бит (n-1) = 1, пока кнопка n нажата
+// Опрос 10 кнопок через MCP23S17 (CS1): бит (n-1) = 1, пока кнопка n нажата.
+// Зеркало на экранные круги — через ящик (lv_* только с ядра 0).
+static uint16_t s_last_btns = 0xFFFF;
+
 uint16_t read_arcade_buttons(void) {
-    return mcp23s17_read_buttons();
+    uint16_t b = mcp23s17_read_buttons();
+    if (b != s_last_btns) {
+        s_last_btns = b;
+        ui_mb_mirror_btns(b);
+    }
+    return b;
 }
 
-// Вывод на 10 светодиодов через MCP23S17 (CS0): бит (n-1) = 1 — LED n горит
+// Вывод на 10 светодиодов через MCP23S17 (CS0): бит (n-1) = 1 — LED n горит.
+// Зеркало на экранные круги — через ящик (lv_* только с ядра 0).
+static uint16_t s_last_leds = 0xFFFF;
+
 void write_arcade_leds(uint16_t led_mask) {
-    mcp23s17_write_leds(led_mask);
+    uint16_t m = (uint16_t)(led_mask & 0x03FFu);
+    mcp23s17_write_leds(m);
+    if (m != s_last_leds) {
+        s_last_leds = m;
+        ui_mb_mirror_leds(m);
+    }
 }
 
 

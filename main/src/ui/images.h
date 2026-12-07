@@ -35,6 +35,7 @@ extern const lv_img_dsc_t img_btn_retry_36;
 extern const lv_img_dsc_t img_btn_next_36;
 extern const lv_img_dsc_t img_skull_64;
 extern const lv_img_dsc_t img_spark_16;
+extern const lv_img_dsc_t img_icon_rhythm;
 
 #ifndef EXT_IMG_DESC_T
 #define EXT_IMG_DESC_T
@@ -44,7 +45,7 @@ typedef struct _ext_img_desc_t {
 } ext_img_desc_t;
 #endif
 
-extern const ext_img_desc_t images[28];
+extern const ext_img_desc_t images[29];
 
 #ifdef __cplusplus
 }
