@@ -29,6 +29,7 @@ static void apply_settings_from_level(int gid, int level);
 static void levels_refresh_timer(lv_timer_t *t);
 static void ui_levels_refresh(int gid);
 static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt);
+static void ui_refresh_points_all(void); // очки везде: var + активный экран
 // Блокировка Старт/Стоп + экран Result (game over)
 static void ui_update_game_buttons(bool running);
 static void ensure_game_ui_timer(void);
@@ -155,7 +156,8 @@ void action_change_screen_to_settings(lv_event_t * e){
 void action_back_to_main_window(lv_event_t * e){
     (void)e;
     lv_scr_load(objects.main);
-
+    ui_refresh_points_all();
+    ensure_game_ui_timer();
 }
 
 
@@ -365,6 +367,7 @@ void action_level_select(lv_event_t * e){
     ui_show_legend(objects.game, game_id, s_level);
     // Режим ожидания — Старт активен, Стоп заблокирован
     ui_update_game_buttons(false);
+    ui_refresh_points_all();
     ensure_game_ui_timer();
 }
 
@@ -377,6 +380,7 @@ void action_retry_level(lv_event_t * e) {
     lv_scr_load(objects.game);
     ui_show_legend(objects.game, game_id, s_level);
     ui_update_game_buttons(true);
+    ui_refresh_points_all();
     ensure_game_ui_timer();
 }
 
@@ -389,6 +393,8 @@ void action_continue_to_levels(lv_event_t * e) {
     ui_levels_refresh(game_id);
     levels_after_refresh(game_id);
     lv_scr_load(objects.levels);
+    ui_refresh_points_all();
+    ensure_game_ui_timer();
 }
 
 // Функция для кнопки "Старт" (вызывается из интерфейса)
@@ -424,9 +430,12 @@ void action_stop_current_game(lv_event_t * e) {
 }
 
 static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt) {
+    if (obj == NULL || txt == NULL) {
+        return;
+    }
     if (lv_obj_check_type(obj, &lv_label_class)) {
         const char *t = lv_label_get_text(obj);
-        if ((strstr(t, "очков") != NULL)) {
+        if (t != NULL && (strstr(t, "очков") != NULL)) {
             lv_label_set_text(obj, txt);
         }
         return;
@@ -435,6 +444,15 @@ static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt) {
     for (uint32_t i = 0; i < cc; i++) {
         ui_refresh_points_chip(lv_obj_get_child(obj, i), txt);
     }
+}
+
+// Единая точка обновления общего счета: пишет в var points_text (EEZ-тики
+// подхватят на всех экранах) + правит активный экран сразу напрямую.
+static void ui_refresh_points_all(void) {
+    char pbuf[32];
+    snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)score_total_points());
+    set_var_points_text(pbuf);
+    ui_refresh_points_chip(lv_screen_active(), pbuf);
 }
 
 // --- Блокировка кнопок Старт/Стоп + переход на экран Result ---
@@ -516,6 +534,7 @@ static void ui_show_game_result(const score_last_result_t *r) {
     if (objects.result != NULL) {
         lv_scr_load(objects.result);
     }
+    ui_refresh_points_all();
     ESP_LOGI("UI_ACTIONS", "game over: gid=%d lv=%d stars=%d pts=%d", r->game_id, r->level, r->stars, r->points_earned);
 }
 
@@ -524,6 +543,13 @@ static void game_ui_timer_cb(lv_timer_t *t) {
     // 1. Держать кнопки в правильном состоянии (дешево, можно каждый тик)
     bool running = (current_game != GAME_STATE_MENU);
     ui_update_game_buttons(running);
+    // 2. Подтягивать общий счет на случай смены окна мимо наших экшенов
+    // (навигация средствами EEZ): раз в секунду, дешево.
+    static uint8_t s_pts_div = 0;
+    if (++s_pts_div >= 5) {
+        s_pts_div = 0;
+        ui_refresh_points_all();
+    }
     // 2. Если движок (ядро 1) закончил игру и положил результат — показать окно Result.
     // Ручной Стоп гасит флаг через score_result_clear(), поэтому Result всплывет
     // только при естественном конце игры, а не при Стопе.
