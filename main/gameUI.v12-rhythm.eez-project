@@ -423,10 +423,10 @@
                 {
                   "objID": "4cf3725d-4e22-45b2-ad42-6a6f93e329b9",
                   "type": "LVGLButtonWidget",
-                  "left": 538,
-                  "top": 10,
-                  "width": 250,
-                  "height": 50,
+                  "left": 600,
+                  "top": 6,
+                  "width": 200,
+                  "height": 60,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -446,9 +446,9 @@
                     {
                       "objID": "1c018490-8591-4091-ca4b-ddfcfe4d6f9e",
                       "type": "LVGLLabelWidget",
-                      "left": 43,
-                      "top": 2,
-                      "width": 123,
+                      "left": 21,
+                      "top": 7,
+                      "width": 74,
                       "height": 23,
                       "customInputs": [],
                       "customOutputs": [],
@@ -460,6 +460,7 @@
                       },
                       "timeline": [],
                       "eventHandlers": [],
+                      "identifier": "pts_main",
                       "leftUnit": "px",
                       "topUnit": "px",
                       "widthUnit": "content",
@@ -492,6 +493,7 @@
                       "textType": "expression",
                       "longMode": "WRAP",
                       "recolor": false,
+                      "previewValue": "0 очков",
                       "useStaticText": false
                     }
                   ],
@@ -2891,8 +2893,8 @@
               "type": "LVGLButtonWidget",
               "left": 600,
               "top": 12,
-              "width": 188,
-              "height": 56,
+              "width": 200,
+              "height": 60,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -2914,7 +2916,7 @@
                   "type": "LVGLLabelWidget",
                   "left": 12,
                   "top": 5,
-                  "width": 123,
+                  "width": 74,
                   "height": 23,
                   "customInputs": [],
                   "customOutputs": [],
@@ -2926,6 +2928,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "pts_levels",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "content",
@@ -2958,6 +2961,7 @@
                   "textType": "expression",
                   "longMode": "WRAP",
                   "recolor": false,
+                  "previewValue": "0 очков",
                   "useStaticText": false
                 }
               ],
@@ -5700,8 +5704,8 @@
               "type": "LVGLButtonWidget",
               "left": 600,
               "top": 12,
-              "width": 188,
-              "height": 56,
+              "width": 200,
+              "height": 60,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -5723,7 +5727,7 @@
                   "type": "LVGLLabelWidget",
                   "left": 12,
                   "top": 5,
-                  "width": 123,
+                  "width": 74,
                   "height": 23,
                   "customInputs": [],
                   "customOutputs": [],
@@ -5735,6 +5739,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "pts_game",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "content",
@@ -5767,6 +5772,7 @@
                   "textType": "expression",
                   "longMode": "WRAP",
                   "recolor": false,
+                  "previewValue": "0 очков",
                   "useStaticText": false
                 }
               ],
@@ -7110,8 +7116,8 @@
               "type": "LVGLButtonWidget",
               "left": 600,
               "top": 12,
-              "width": 188,
-              "height": 56,
+              "width": 200,
+              "height": 60,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -7133,7 +7139,7 @@
                   "type": "LVGLLabelWidget",
                   "left": 12,
                   "top": 5,
-                  "width": 123,
+                  "width": 74,
                   "height": 23,
                   "customInputs": [],
                   "customOutputs": [],
@@ -7145,6 +7151,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "pts_result",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "content",
@@ -7177,6 +7184,7 @@
                   "textType": "expression",
                   "longMode": "WRAP",
                   "recolor": false,
+                  "previewValue": "0 очков",
                   "useStaticText": false
                 }
               ],

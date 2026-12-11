@@ -28,8 +28,7 @@ char result_score[96] = { 0 }; // буфер переменной result_score �
 static void apply_settings_from_level(int gid, int level);
 static void levels_refresh_timer(lv_timer_t *t);
 static void ui_levels_refresh(int gid);
-static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt);
-static void ui_refresh_points_all(void); // очки везде: var + активный экран
+static void ui_refresh_points_all(void); // очки: var + прямые записи в pts_main/levels/game/result
 // Блокировка Старт/Стоп + экран Result (game over)
 static void ui_update_game_buttons(bool running);
 static void ensure_game_ui_timer(void);
@@ -332,11 +331,8 @@ static void levels_refresh_timer(lv_timer_t *t) {
         }
         ESP_LOGI("UI_ACTIONS", "LVLREFRESH secret sopen=%d", sopen);
     }
-    {
-        char pbuf[32];
-        snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)score_total_points());
-        ui_refresh_points_chip(lv_screen_active(), pbuf);
-    }
+    // Счет на экране levels обновит ui_refresh_points_all (var + прямые виджеты).
+    ui_refresh_points_all();
 }
 
 static void ui_levels_refresh(int gid) {
@@ -429,30 +425,26 @@ void action_stop_current_game(lv_event_t * e) {
     ui_update_game_buttons(false);
 }
 
-static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt) {
-    if (obj == NULL || txt == NULL) {
-        return;
-    }
-    if (lv_obj_check_type(obj, &lv_label_class)) {
-        const char *t = lv_label_get_text(obj);
-        if (t != NULL && (strstr(t, "очков") != NULL)) {
-            lv_label_set_text(obj, txt);
-        }
-        return;
-    }
-    uint32_t cc = lv_obj_get_child_count(obj);
-    for (uint32_t i = 0; i < cc; i++) {
-        ui_refresh_points_chip(lv_obj_get_child(obj, i), txt);
-    }
-}
-
-// Единая точка обновления общего счета: пишет в var points_text (EEZ-тики
-// подхватят на всех экранах) + правит активный экран сразу напрямую.
+// Обновление общего счета:
+// 1) var points_text (если лейблы привязаны в EEZ — подхватит тик);
+// 2) прямые записи в именованные лейблы (ГЛАВНЫЙ путь, от привязок не зависит).
+// Поиск по подстроке "очков" удален навсегда: он затирал легенду и не находил пустые лейблы.
 static void ui_refresh_points_all(void) {
     char pbuf[32];
     snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)score_total_points());
     set_var_points_text(pbuf);
-    ui_refresh_points_chip(lv_screen_active(), pbuf);
+    if (objects.pts_main != NULL) {
+        lv_label_set_text(objects.pts_main, pbuf);
+    }
+    if (objects.pts_levels != NULL) {
+        lv_label_set_text(objects.pts_levels, pbuf);
+    }
+    if (objects.pts_game != NULL) {
+        lv_label_set_text(objects.pts_game, pbuf);
+    }
+    if (objects.pts_result != NULL) {
+        lv_label_set_text(objects.pts_result, pbuf);
+    }
 }
 
 // --- Блокировка кнопок Старт/Стоп + переход на экран Result ---

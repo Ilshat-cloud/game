@@ -48,11 +48,10 @@ void ui_mb_mirror_btns(uint16_t btns) {
 
 // Исполняется в контексте LVGL (ядро 0, мьютекс уже взят адаптером).
 static void ui_mb_timer_cb(lv_timer_t *t) {
-    static int s_mb_ticks = 0;
-    if ((++s_mb_ticks % 20) == 0) {
-        ESP_LOGI(MB_TAG, "timer alive, leds=0x%03X btns=0x%03X shown=%03X/%03X",
-                 s_mirror_leds, s_mirror_btns, s_shown_leds, s_shown_btns);
-    }
+    //static int s_mb_ticks = 0;
+    // if ((++s_mb_ticks % 20) == 0) {
+    //    // ESP_LOGI(MB_TAG, "timer alive, leds=0x%03X btns=0x%03X shown=%03X/%03X", s_mirror_leds, s_mirror_btns, s_shown_leds, s_shown_btns);
+    // }
     (void)t;
     if (s_celebrate_pending) {
         s_celebrate_pending = false;
