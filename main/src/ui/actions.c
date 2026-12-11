@@ -99,7 +99,6 @@ void action_game_start(lv_event_t * e){
     switch (game_id) {
         case 2: // GAME_STATE_NEIGHBOR_QUENCH
             set_var_legend_of_game("Гашение соседей:\nГасите соседние ячейки, чтобы полностью выровнять игровое поле.");
-            ui_mb_celebrate(); // салют: заявка в ящик, исполнит LVGL-таймер на ядре 0
             break;
         case 3: // GAME_STATE_FLASH
             set_var_legend_of_game("Вспышка:\nРеагируйте мгновенно на световую вспышку!");
@@ -309,37 +308,27 @@ static void levels_refresh_timer(lv_timer_t *t) {
             }
         }
     }
-    // --- секретная кнопка (высокая): дети [замок, череп] ---
-    for (uint32_t i = 0; i < nc; i++) {
-        lv_obj_t *b = lv_obj_get_child(scr, i);
-        int bw = lv_obj_get_width(b), bh = lv_obj_get_height(b);
-        if (bw >= 80 && bw <= 120 && bh > 150) {
-            bool sopen = (unlocked >= 10);
-            uint32_t cc2 = lv_obj_get_child_count(b);
-            for (uint32_t k = 0; k < cc2; k++) {
-                lv_obj_t *w = lv_obj_get_child(b, k);
-                if (!lv_obj_check_type(w, &lv_image_class)) {
-                    continue;
-                }
-                int ww = lv_obj_get_width(w), hh = lv_obj_get_height(w);
-                ESP_LOGI("UI_ACTIONS", "LVLREFRESH secret child %dx%d", ww, hh);
-                if ((ww >= 30) && (ww <= 50) && (hh >= 38) && (hh <= 58)) {
-                    if (sopen) {
-                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(true)
-                    }
-                    else {
-                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(false)
-                    }
-                } else if ((ww >= 50) && (ww <= 80) && (hh >= 50) && (hh <= 80)) {
-                    if (sopen) {
-                        lv_obj_clear_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(false)
-                    }
-                    else {
-                        lv_obj_add_flag(w, LV_OBJ_FLAG_HIDDEN); // LVGL9: set_hidden(true)
-                    }
-                }
+    // --- секретная кнопка: одна кнопка с черепом (slock удален) ---
+    // В EEZ secret_btn и sskull созданы скрытыми (HIDDEN). Показываем обе,
+    // когда секретка открыта (unlocked == 10, т.е. 9-й уровень на 2+ звезды).
+    // Работаем по именам из objects_t, а не поиском по размерам.
+    {
+        bool sopen = (unlocked >= 10);
+        if (objects.secret_btn != NULL) {
+            if (sopen) {
+                lv_obj_clear_flag(objects.secret_btn, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                lv_obj_add_flag(objects.secret_btn, LV_OBJ_FLAG_HIDDEN);
             }
         }
+        if (objects.sskull != NULL) {
+            if (sopen) {
+                lv_obj_clear_flag(objects.sskull, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                lv_obj_add_flag(objects.sskull, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+        ESP_LOGI("UI_ACTIONS", "LVLREFRESH secret sopen=%d", sopen);
     }
     {
         char pbuf[32];

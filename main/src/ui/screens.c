@@ -513,11 +513,11 @@ void create_screen_main() {
             lv_obj_set_style_bg_color(obj, lv_color_hex(0x14141f), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_radius(obj, 22, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_border_width(obj, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_color(obj, lv_color_hex(0xff4d5e), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_border_color(obj, lv_color_hex(0xffc626), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_shadow_color(obj, lv_color_hex(0xff4d5e), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_shadow_width(obj, 18, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_shadow_opa(obj, 60, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_bg_grad_color(obj, lv_color_hex(0xdf2a2a), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_grad_color(obj, lv_color_hex(0xc59819), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_VER, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_bg_opa(obj, 122, LV_PART_MAIN | LV_STATE_DEFAULT);
             {
@@ -1093,15 +1093,6 @@ void create_screen_levels() {
             {
                 lv_obj_t *parent_obj = obj;
                 {
-                    // slock
-                    lv_obj_t *obj = lv_image_create(parent_obj);
-                    objects.slock = obj;
-                    lv_obj_set_pos(obj, 8, 24);
-                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                    lv_image_set_src(obj, &img_lock_26);
-                    lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-                }
-                {
                     // sskull
                     lv_obj_t *obj = lv_image_create(parent_obj);
                     objects.sskull = obj;
@@ -1436,7 +1427,7 @@ void create_screen_game() {
             // Start_game_btn
             lv_obj_t *obj = lv_button_create(parent_obj);
             objects.start_game_btn = obj;
-            lv_obj_set_pos(obj, 408, 396);
+            lv_obj_set_pos(obj, 618, 394);
             lv_obj_set_size(obj, 171, 60);
             lv_obj_add_event_cb(obj, action_start_selected_game, LV_EVENT_PRESSED, (void *)0);
             lv_obj_set_style_bg_color(obj, lv_color_hex(0x1e5eff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1470,7 +1461,7 @@ void create_screen_game() {
             // Stop_game_btn
             lv_obj_t *obj = lv_button_create(parent_obj);
             objects.stop_game_btn = obj;
-            lv_obj_set_pos(obj, 617, 396);
+            lv_obj_set_pos(obj, 412, 394);
             lv_obj_set_size(obj, 171, 60);
             lv_obj_add_event_cb(obj, action_stop_current_game, LV_EVENT_PRESSED, (void *)0);
             lv_obj_set_style_bg_color(obj, lv_color_hex(0x23232f), LV_PART_MAIN | LV_STATE_DEFAULT);
