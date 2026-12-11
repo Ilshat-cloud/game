@@ -22,11 +22,18 @@ static int s_level = 1; // выбранный уровень 1..10 (10 = сек�
 char legend_of_game[200] = { 0 };
 char metrics[100] = { 0 };
 char points_text[64] = { 0 }; // буфер переменной points_text из EEZ (чипы очков)
+char result_note[96] = { 0 };  // буфер переменной result_note из EEZ (metrics_ms на экране result)
+char result_score[96] = { 0 }; // буфер переменной result_score из EEZ (metrics_points на экране result)
 // Прототипы локальных функций (реализация ниже)
 static void apply_settings_from_level(int gid, int level);
 static void levels_refresh_timer(lv_timer_t *t);
 static void ui_levels_refresh(int gid);
 static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt);
+// Блокировка Старт/Стоп + экран Result (game over)
+static void ui_update_game_buttons(bool running);
+static void ensure_game_ui_timer(void);
+static void game_ui_timer_cb(lv_timer_t *t);
+static void ui_show_game_result(const score_last_result_t *r);
 const char *get_var_metrics() {
     return metrics;
 }
@@ -52,6 +59,35 @@ void set_var_points_text(const char *value) {
 void set_var_legend_of_game(const char *value) {
     strncpy(legend_of_game, value, sizeof(legend_of_game) / sizeof(char));
     legend_of_game[sizeof(legend_of_game) / sizeof(char) - 1] = 0;
+}
+
+// --- Переменные экрана Result (к ним привязаны metrics_ms / metrics_points) ---
+// screens.c (tick_screen_result) вызывает get_var_result_score/get_var_result_note,
+// поэтому они обязаны существовать, иначе undefined reference на линковке.
+const char *get_var_result_note(void) {
+    return result_note;
+}
+
+void set_var_result_note(const char *value) {
+    if (value == NULL) {
+        result_note[0] = 0;
+        return;
+    }
+    strncpy(result_note, value, sizeof(result_note) - 1);
+    result_note[sizeof(result_note) - 1] = 0;
+}
+
+const char *get_var_result_score(void) {
+    return result_score;
+}
+
+void set_var_result_score(const char *value) {
+    if (value == NULL) {
+        result_score[0] = 0;
+        return;
+    }
+    strncpy(result_score, value, sizeof(result_score) - 1);
+    result_score[sizeof(result_score) - 1] = 0;
 }
 
 void action_game_start(lv_event_t * e){
@@ -330,10 +366,17 @@ void action_level_select(lv_event_t * e){
     }
     s_level = lv;
     apply_settings_from_level(game_id, s_level);
-    score_session_begin(game_id, s_level);
-    current_game = (game_state_t)game_id;
+    // НЕ стартуем игру здесь — только показываем легенду и ждем кнопку Старт.
+    // (раньше тут сразу ставился current_game = game_id, поэтому игра
+    //  начиналась сама при входе с меню).
+    current_game = GAME_STATE_MENU;
+    score_result_clear();
+    write_arcade_leds(0x0000); // погасить панель в режиме ожидания
     lv_scr_load(objects.game);
     ui_show_legend(objects.game, game_id, s_level);
+    // Режим ожидания — Старт активен, Стоп заблокирован
+    ui_update_game_buttons(false);
+    ensure_game_ui_timer();
 }
 
 // Кнопка "Ещё раз" на экране Result
@@ -344,12 +387,16 @@ void action_retry_level(lv_event_t * e) {
     current_game = (game_state_t)game_id;
     lv_scr_load(objects.game);
     ui_show_legend(objects.game, game_id, s_level);
+    ui_update_game_buttons(true);
+    ensure_game_ui_timer();
 }
 
 // Кнопка "Следующий раунд" на экране Result
 void action_continue_to_levels(lv_event_t * e) {
     (void)e;
     current_game = GAME_STATE_MENU;
+    score_result_clear();
+    ui_update_game_buttons(false);
     ui_levels_refresh(game_id);
     levels_after_refresh(game_id);
     lv_scr_load(objects.levels);
@@ -358,17 +405,33 @@ void action_continue_to_levels(lv_event_t * e) {
 // Функция для кнопки "Старт" (вызывается из интерфейса)
 void action_start_selected_game(lv_event_t * e) {
     (void)e;
+    // Пока идет игра — повторный Старт запрещен (кнопка и так disabled, это страховка)
+    if (current_game != GAME_STATE_MENU) {
+        ESP_LOGI("UI_ACTIONS", "start ignored, game already running");
+        ui_update_game_buttons(true);
+        return;
+    }
     apply_settings_from_level(game_id, s_level);
     score_session_begin(game_id, s_level);
     current_game = (game_state_t)game_id;
     ui_show_legend(objects.game, game_id, s_level);
+    ui_update_game_buttons(true);
+    ensure_game_ui_timer();
 }
 
 // Функция для кнопки "Стоп / Пауза" (вызывается из интерфейса)
 void action_stop_current_game(lv_event_t * e) {
     (void)e;
-    //Возвращаем в меню ожидания
-    current_game = GAME_STATE_MENU; 
+    if (current_game == GAME_STATE_MENU) {
+        // Игра не запущена — Стоп нечего останавливать
+        ui_update_game_buttons(false);
+        return;
+    }
+    //Возвращаем в меню ожидания (ручная остановка — экран Result НЕ показываем)
+    score_result_clear();
+    current_game = GAME_STATE_MENU;
+    write_arcade_leds(0x0000);
+    ui_update_game_buttons(false);
 }
 
 static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt) {
@@ -382,5 +445,103 @@ static void ui_refresh_points_chip(lv_obj_t *obj, const char *txt) {
     uint32_t cc = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < cc; i++) {
         ui_refresh_points_chip(lv_obj_get_child(obj, i), txt);
+    }
+}
+
+// --- Блокировка кнопок Старт/Стоп + переход на экран Result ---
+// running=true (игра идет): Старт disabled, Стоп enabled.
+// running=false (ожидание): Старт enabled, Стоп disabled.
+static void ui_update_game_buttons(bool running) {
+    if (objects.start_game_btn != NULL) {
+        if (running) {
+            lv_obj_add_state(objects.start_game_btn, LV_STATE_DISABLED);
+        } else {
+            lv_obj_clear_state(objects.start_game_btn, LV_STATE_DISABLED);
+        }
+    }
+    if (objects.stop_game_btn != NULL) {
+        if (running) {
+            lv_obj_clear_state(objects.stop_game_btn, LV_STATE_DISABLED);
+        } else {
+            lv_obj_add_state(objects.stop_game_btn, LV_STATE_DISABLED);
+        }
+    }
+}
+
+static lv_timer_t *s_game_ui_timer = NULL;
+
+static void ensure_game_ui_timer(void) {
+    if (s_game_ui_timer == NULL) {
+        // Опрос каждые 200 мс на ядре LVGL: безопасно читать current_game и забирать результат.
+        s_game_ui_timer = lv_timer_create(game_ui_timer_cb, 200, NULL);
+    }
+}
+
+// Заполнить экран Result и показать его. Вызывается только из UI-таймера (ядро 0).
+static void ui_show_game_result(const score_last_result_t *r) {
+    if (r == NULL) {
+        return;
+    }
+    char note[96];
+    char score[96];
+    switch (r->kind) {
+        case SCORE_RES_AVGMS:
+            // Вспышка: показываем среднее время реакции
+            snprintf(note, sizeof(note), "Уровень %d: среднее %lu мс", r->level, (unsigned long)r->avg_ms);
+            break;
+        case SCORE_RES_WIN:
+            snprintf(note, sizeof(note), "Уровень %d: %s", r->level, r->win ? "победа!" : "не собрано");
+            break;
+        case SCORE_RES_HITS:
+        default:
+            snprintf(note, sizeof(note), "Уровень %d: %lu/%lu", r->level, (unsigned long)r->got, (unsigned long)r->total);
+            break;
+    }
+    snprintf(score, sizeof(score), "+%d очков, звезды %d/3", r->points_earned, r->stars);
+    // Кладем в vars — tick_screen_result сам разложит их по лейблам
+    // (именно get_var_result_* линкер и не находил).
+    set_var_result_note(note);
+    set_var_result_score(score);
+    // Лейблы из твоего описания: metrics_ms <- result_note, metrics_points <- result_score.
+    // Дублируем напрямую в объекты для мгновенного обновления (до следующего тика EEZ).
+    if (objects.metrics_ms != NULL) {
+        lv_label_set_text(objects.metrics_ms, note);
+    }
+    if (objects.metrics_points != NULL) {
+        lv_label_set_text(objects.metrics_points, score);
+    }
+    // Звезды: активные — яркие, неактивные — приглушенные.
+    // (Через opa, чтобы не зависеть от имен картинок в images.h.
+    //  Если хочешь смену src — замени на lv_image_set_src со своими img_star_on/off.)
+    lv_obj_t *stars[3] = { objects.result_star_1, objects.result_star_2, objects.result_star_3 };
+    for (int i = 0; i < 3; i++) {
+        if (stars[i] == NULL) {
+            continue;
+        }
+        lv_opa_t opa = (i < r->stars) ? LV_OPA_COVER : LV_OPA_20;
+        lv_obj_set_style_opa(stars[i], opa, 0);
+        // Для image-объектов яркость тоже через image_opa (на всякий случай ставим оба):
+        lv_obj_set_style_image_opa(stars[i], opa, 0);
+    }
+    ui_update_game_buttons(false);
+    if (objects.result != NULL) {
+        lv_scr_load(objects.result);
+    }
+    ESP_LOGI("UI_ACTIONS", "game over: gid=%d lv=%d stars=%d pts=%d", r->game_id, r->level, r->stars, r->points_earned);
+}
+
+static void game_ui_timer_cb(lv_timer_t *t) {
+    (void)t;
+    // 1. Держать кнопки в правильном состоянии (дешево, можно каждый тик)
+    bool running = (current_game != GAME_STATE_MENU);
+    ui_update_game_buttons(running);
+    // 2. Если движок (ядро 1) закончил игру и положил результат — показать окно Result.
+    // Ручной Стоп гасит флаг через score_result_clear(), поэтому Result всплывет
+    // только при естественном конце игры, а не при Стопе.
+    if (!running && score_result_ready()) {
+        score_last_result_t r;
+        if (score_result_take(&r)) {
+            ui_show_game_result(&r);
+        }
     }
 }

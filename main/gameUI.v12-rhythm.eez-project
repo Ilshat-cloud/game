@@ -6568,7 +6568,7 @@
                   "userData": 0
                 }
               ],
-              "identifier": "",
+              "identifier": "Start_game_btn",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -6733,7 +6733,7 @@
                   "userData": 0
                 }
               ],
-              "identifier": "",
+              "identifier": "Stop_game_btn",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -6926,7 +6926,15 @@
             "childStyles": []
           },
           "timeline": [],
-          "eventHandlers": [],
+          "eventHandlers": [
+            {
+              "objID": "f2d7fc3f-b397-4064-a8c2-7ffb9e226f96",
+              "eventName": "PRESSED",
+              "handlerType": "action",
+              "action": "Back_to_main_window",
+              "userData": 0
+            }
+          ],
           "leftUnit": "px",
           "topUnit": "px",
           "widthUnit": "px",
@@ -7257,9 +7265,9 @@
               "objID": "c84745b5-577c-4d07-a863-89795841a6cb",
               "type": "LVGLLabelWidget",
               "left": 0,
-              "top": -20,
+              "top": -12,
               "width": 800,
-              "height": 30,
+              "height": 48,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -7270,6 +7278,7 @@
               },
               "timeline": [],
               "eventHandlers": [],
+              "identifier": "metrics_ms",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -7300,8 +7309,8 @@
               },
               "group": "",
               "groupIndex": 0,
-              "text": "320 мс",
-              "textType": "literal",
+              "text": "result_note",
+              "textType": "expression",
               "longMode": "WRAP",
               "recolor": false,
               "useStaticText": true
@@ -7310,7 +7319,7 @@
               "objID": "a0bae11b-22a2-47a5-a42f-ed2035241465",
               "type": "LVGLLabelWidget",
               "left": -6,
-              "top": 15,
+              "top": 32,
               "width": 800,
               "height": 40,
               "customInputs": [],
@@ -7323,6 +7332,7 @@
               },
               "timeline": [],
               "eventHandlers": [],
+              "identifier": "metrics_points",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -7353,8 +7363,8 @@
               },
               "group": "",
               "groupIndex": 0,
-              "text": "+120 очков",
-              "textType": "literal",
+              "text": "result_score",
+              "textType": "expression",
               "longMode": "WRAP",
               "recolor": false,
               "useStaticText": true
@@ -7488,7 +7498,7 @@
                   "userData": 0
                 }
               ],
-              "identifier": "",
+              "identifier": "repeat_level_btn",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -7651,7 +7661,7 @@
                   "userData": 0
                 }
               ],
-              "identifier": "",
+              "identifier": "next_round_btn",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -7809,6 +7819,7 @@
               },
               "timeline": [],
               "eventHandlers": [],
+              "identifier": "result_star_1",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "content",
@@ -7858,6 +7869,7 @@
               },
               "timeline": [],
               "eventHandlers": [],
+              "identifier": "result_star_2",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "content",
@@ -7907,6 +7919,7 @@
               },
               "timeline": [],
               "eventHandlers": [],
+              "identifier": "result_star_3",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "content",

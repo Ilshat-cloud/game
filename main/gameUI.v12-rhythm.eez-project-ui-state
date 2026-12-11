@@ -1,5 +1,6 @@
 {
   "navigation": {
+    "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/2",
     "subnavigationSelectedItems": {}
   },
   "layoutModel": {
@@ -67,6 +68,7 @@
           },
           {
             "type": "border",
+            "selected": 0,
             "location": "bottom",
             "children": [
               {
@@ -190,12 +192,23 @@
               "children": [
                 {
                   "type": "tab",
-                  "id": "#f552a2b2-4304-4161-ad1a-06118f782eec",
-                  "name": "Main",
+                  "id": "#26c16fd4-579f-4b65-80cd-1cb58976ef96",
+                  "name": "game",
                   "component": "editor",
                   "config": {
-                    "objectPath": "[gameUI.v12-rhythm.eez-project]:/userPages/0",
-                    "permanent": false
+                    "objectPath": "[gameUI.v12-rhythm.eez-project]:/userPages/2",
+                    "permanent": true
+                  },
+                  "icon": "svg:page"
+                },
+                {
+                  "type": "tab",
+                  "id": "#f552a2b2-4304-4161-ad1a-06118f782eec",
+                  "name": "Result",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[gameUI.v12-rhythm.eez-project]:/userPages/3",
+                    "permanent": true
                   },
                   "icon": "svg:page"
                 }
@@ -1054,6 +1067,65 @@
           "12": {}
         }
       },
+      "transform": {
+        "translate": {
+          "x": -400,
+          "y": -140
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[gameUI.v12-rhythm.eez-project]:/userPages/2[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {
+          "5": {
+            "10": {
+              "$selected": true
+            }
+          }
+        }
+      },
+      "transform": {
+        "translate": {
+          "x": -400,
+          "y": -240
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[gameUI.v12-rhythm.eez-project]:/userPages/3[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
+      "transform": {
+        "translate": {
+          "x": -400,
+          "y": -240
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[gameUI.v12-rhythm.eez-project]:/userPages/1[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {},
       "transform": {
         "translate": {
           "x": -400,

@@ -46,6 +46,32 @@ void score_session_win(bool win);                      // победа/пора�
 // true, если секретный уровень только что открылся (и помечаем показанным)
 bool score_secret_fresh(int game_state_id);
 
+// --- Результат последней игры для экрана Result (game over) ---
+// Движок (ядро 1) кладет сюда итог через score_session_*,
+// UI-таймер (ядро 0) забирает через score_result_take() и показывает objects.result.
+typedef enum {
+    SCORE_RES_HITS = 0, // got/total попаданий
+    SCORE_RES_AVGMS = 1,// avg_ms средней реакции (Вспышка)
+    SCORE_RES_WIN = 2   // win победа/поражение (Эл. цепь)
+} score_res_kind_t;
+
+typedef struct {
+    bool ready;          // есть непоказанный результат
+    int game_id;         // 2..13
+    int level;           // 1..10
+    int stars;           // 0..3 уже посчитанные
+    int points_earned;   // сколько очков начислено за эту игру
+    score_res_kind_t kind;
+    uint32_t got;        // для HITS: попадания
+    uint32_t total;      // для HITS: всего
+    uint32_t avg_ms;     // для AVGMS: средняя реакция
+    bool win;            // для WIN: победа
+} score_last_result_t;
+
+bool score_result_ready(void);                 // есть ли непоказанный результат
+bool score_result_take(score_last_result_t *out); // забрать и погасить флаг (true если был)
+void score_result_clear(void);                 // погасить без показа (нажали Стоп)
+
 #ifdef __cplusplus
 }
 #endif

@@ -14,5 +14,6 @@
       "--query-driver=**",
       "--compile-commands-dir=c:\\Users\\user\\OneDrive\\documents\\esp32\\UEDX80480043ESP32-4.3inch-Touch-Display\\examples\\esp_idf\\05_display_lvgl_port\\build"
     ],
-    "idf.port": "COM5"
+    "idf.port": "COM7",
+    "idf.monitorPort": "COM7"
 }

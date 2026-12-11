@@ -149,9 +149,33 @@ void score_add_result(int game_state_id, int level_1based_10max, int stars_0_3, 
 static int s_sess_game = 0;
 static int s_sess_level = 1;
 
+// Последний результат для экрана Result. Пишет ядро 1, читает UI-таймер ядра 0.
+static volatile bool s_res_ready = false;
+static score_last_result_t s_last_res;
+
 void score_session_begin(int game_id_2_12, int level_1_10) {
     s_sess_game = game_id_2_12;
     s_sess_level = (level_1_10 < 1) ? 1 : (level_1_10 > 10 ? 10 : level_1_10);
+    s_res_ready = false; // новая игра — старый результат уже не показываем
+}
+
+bool score_result_ready(void) {
+    return s_res_ready;
+}
+
+bool score_result_take(score_last_result_t *out) {
+    if (!s_res_ready) {
+        return false;
+    }
+    if (out != NULL) {
+        *out = s_last_res;
+    }
+    s_res_ready = false;
+    return true;
+}
+
+void score_result_clear(void) {
+    s_res_ready = false;
 }
 
 static void score_session_finish(uint32_t pct_0_100) {
@@ -176,17 +200,33 @@ static void score_session_finish(uint32_t pct_0_100) {
     // Интегратор g_score.points суммирует их по всем играм.
     uint32_t points = (uint32_t)s_sess_level * pct_0_100;
     score_add_result(s_sess_game, s_sess_level, stars, (int)points);
+    // Кладем итог для экрана Result (читает UI-таймер на ядре 0)
+    s_last_res.game_id = s_sess_game;
+    s_last_res.level = s_sess_level;
+    s_last_res.stars = stars;
+    s_last_res.points_earned = (int)points;
+    // kind/got/total/avg_ms/win уже положены вызывающей score_session_* функцией
+    s_res_ready = true;
 }
 
 void score_session_hits(uint32_t got, uint32_t total) {
+    s_last_res.kind = SCORE_RES_HITS;
+    s_last_res.got = got;
+    s_last_res.total = total;
     score_session_finish(total ? (got * 100) / total : 0);
 }
 
 void score_session_avgms(uint32_t avg_ms) {
+    s_last_res.kind = SCORE_RES_AVGMS;
+    s_last_res.avg_ms = avg_ms;
+    s_last_res.got = 0;
+    s_last_res.total = 0;
     score_session_finish(avg_ms <= 250 ? 100 : (avg_ms <= 400 ? 70 : 40));
 }
 
 void score_session_win(bool win) {
+    s_last_res.kind = SCORE_RES_WIN;
+    s_last_res.win = win;
     score_session_finish(win ? 100 : 15);
 }
 

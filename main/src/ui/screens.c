@@ -1195,7 +1195,7 @@ void create_screen_game() {
                 lv_obj_t *parent_obj = obj;
                 {
                     lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.obj42 = obj;
+                    objects.obj40 = obj;
                     lv_obj_set_pos(obj, 12, 5);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1433,8 +1433,9 @@ void create_screen_game() {
             }
         }
         {
+            // Start_game_btn
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj40 = obj;
+            objects.start_game_btn = obj;
             lv_obj_set_pos(obj, 408, 396);
             lv_obj_set_size(obj, 171, 60);
             lv_obj_add_event_cb(obj, action_start_selected_game, LV_EVENT_PRESSED, (void *)0);
@@ -1466,8 +1467,9 @@ void create_screen_game() {
             }
         }
         {
+            // Stop_game_btn
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj41 = obj;
+            objects.stop_game_btn = obj;
             lv_obj_set_pos(obj, 617, 396);
             lv_obj_set_size(obj, 171, 60);
             lv_obj_add_event_cb(obj, action_stop_current_game, LV_EVENT_PRESSED, (void *)0);
@@ -1503,10 +1505,10 @@ void create_screen_game() {
 void tick_screen_game() {
     {
         const char *new_val = get_var_points_text();
-        const char *cur_val = lv_label_get_text(objects.obj42);
+        const char *cur_val = lv_label_get_text(objects.obj40);
         if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.obj42;
-            lv_label_set_text(objects.obj42, new_val);
+            tick_value_change_obj = objects.obj40;
+            lv_label_set_text(objects.obj40, new_val);
             tick_value_change_obj = NULL;
         }
     }
@@ -1526,13 +1528,14 @@ void create_screen_result() {
     objects.result = obj;
     lv_obj_set_pos(obj, 0, 0);
     lv_obj_set_size(obj, 800, 480);
+    lv_obj_add_event_cb(obj, action_back_to_main_window, LV_EVENT_PRESSED, (void *)0);
     lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_PRESS_LOCK|LV_OBJ_FLAG_CLICK_FOCUSABLE|LV_OBJ_FLAG_GESTURE_BUBBLE|LV_OBJ_FLAG_SNAPPABLE|LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_SCROLL_ELASTIC|LV_OBJ_FLAG_SCROLL_MOMENTUM|LV_OBJ_FLAG_SCROLL_CHAIN_HOR|LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     lv_obj_set_style_bg_color(obj, lv_color_hex(0x08080f), LV_PART_MAIN | LV_STATE_DEFAULT);
     {
         lv_obj_t *parent_obj = obj;
         {
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj43 = obj;
+            objects.obj41 = obj;
             lv_obj_set_pos(obj, 12, 12);
             lv_obj_set_size(obj, 56, 56);
             lv_obj_add_event_cb(obj, action_continue_to_levels, LV_EVENT_PRESSED, (void *)0);
@@ -1556,7 +1559,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj44 = obj;
+            objects.obj42 = obj;
             lv_obj_set_pos(obj, 80, 12);
             lv_obj_set_size(obj, 440, 34);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1566,7 +1569,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj45 = obj;
+            objects.obj43 = obj;
             lv_obj_set_pos(obj, 80, 44);
             lv_obj_set_size(obj, 440, 24);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a9e), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1576,7 +1579,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj46 = obj;
+            objects.obj44 = obj;
             lv_obj_set_pos(obj, 600, 12);
             lv_obj_set_size(obj, 188, 56);
             lv_obj_set_style_bg_color(obj, lv_color_hex(0x2a2a16), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1590,7 +1593,7 @@ void create_screen_result() {
                 lv_obj_t *parent_obj = obj;
                 {
                     lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.obj53 = obj;
+                    objects.obj47 = obj;
                     lv_obj_set_pos(obj, 12, 5);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1600,30 +1603,32 @@ void create_screen_result() {
             }
         }
         {
+            // metrics_ms
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj47 = obj;
-            lv_obj_set_pos(obj, 0, -20);
-            lv_obj_set_size(obj, 800, 30);
+            objects.metrics_ms = obj;
+            lv_obj_set_pos(obj, 0, -12);
+            lv_obj_set_size(obj, 800, 48);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_font(obj, &ui_font_arialcyrillic, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text_static(obj, "320 мс");
+            lv_label_set_text(obj, "");
         }
         {
+            // metrics_points
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj48 = obj;
-            lv_obj_set_pos(obj, -6, 15);
+            objects.metrics_points = obj;
+            lv_obj_set_pos(obj, -6, 32);
             lv_obj_set_size(obj, 800, 40);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x4de07b), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_font(obj, &ui_font_arialcyrillic, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text_static(obj, "+120 очков");
+            lv_label_set_text(obj, "");
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj49 = obj;
+            objects.obj45 = obj;
             lv_obj_set_pos(obj, 0, 285);
             lv_obj_set_size(obj, 800, 30);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x4db8ff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1633,7 +1638,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj50 = obj;
+            objects.obj46 = obj;
             lv_obj_set_pos(obj, 0, 315);
             lv_obj_set_size(obj, 800, 28);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a9e), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1642,8 +1647,9 @@ void create_screen_result() {
             lv_label_set_text_static(obj, "Твой статус: Сонный Птенец");
         }
         {
+            // repeat_level_btn
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj51 = obj;
+            objects.repeat_level_btn = obj;
             lv_obj_set_pos(obj, 180, 370);
             lv_obj_set_size(obj, 200, 60);
             lv_obj_add_event_cb(obj, action_retry_level, LV_EVENT_PRESSED, (void *)0);
@@ -1673,8 +1679,9 @@ void create_screen_result() {
             }
         }
         {
+            // next_round_btn
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj52 = obj;
+            objects.next_round_btn = obj;
             lv_obj_set_pos(obj, 420, 370);
             lv_obj_set_size(obj, 220, 60);
             lv_obj_add_event_cb(obj, action_continue_to_levels, LV_EVENT_PRESSED, (void *)0);
@@ -1707,19 +1714,25 @@ void create_screen_result() {
             }
         }
         {
+            // result_star_1
             lv_obj_t *obj = lv_image_create(parent_obj);
+            objects.result_star_1 = obj;
             lv_obj_set_pos(obj, 300, 158);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_image_set_src(obj, &img_star_on_52);
         }
         {
+            // result_star_2
             lv_obj_t *obj = lv_image_create(parent_obj);
+            objects.result_star_2 = obj;
             lv_obj_set_pos(obj, 368, 158);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_image_set_src(obj, &img_star_on_52);
         }
         {
+            // result_star_3
             lv_obj_t *obj = lv_image_create(parent_obj);
+            objects.result_star_3 = obj;
             lv_obj_set_pos(obj, 438, 158);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_image_set_src(obj, &img_star_on_52);
@@ -1732,10 +1745,28 @@ void create_screen_result() {
 void tick_screen_result() {
     {
         const char *new_val = get_var_points_text();
-        const char *cur_val = lv_label_get_text(objects.obj53);
+        const char *cur_val = lv_label_get_text(objects.obj47);
         if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.obj53;
-            lv_label_set_text(objects.obj53, new_val);
+            tick_value_change_obj = objects.obj47;
+            lv_label_set_text(objects.obj47, new_val);
+            tick_value_change_obj = NULL;
+        }
+    }
+    {
+        const char *new_val = get_var_result_note();
+        const char *cur_val = lv_label_get_text(objects.metrics_ms);
+        if (strcmp(new_val, cur_val) != 0) {
+            tick_value_change_obj = objects.metrics_ms;
+            lv_label_set_text(objects.metrics_ms, new_val);
+            tick_value_change_obj = NULL;
+        }
+    }
+    {
+        const char *new_val = get_var_result_score();
+        const char *cur_val = lv_label_get_text(objects.metrics_points);
+        if (strcmp(new_val, cur_val) != 0) {
+            tick_value_change_obj = objects.metrics_points;
+            lv_label_set_text(objects.metrics_points, new_val);
             tick_value_change_obj = NULL;
         }
     }

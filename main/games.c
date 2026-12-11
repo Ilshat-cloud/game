@@ -200,10 +200,14 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms) {
     
     uint32_t round_ticks_counter = 0; // Считаем тики на конкретную мишень (для точного времени)
     uint32_t total_game_ticks = 0;    // Суммарные тики на всю игру
+    uint32_t hits_done = 0;          // Сколько мишеней реально погашено (фикс халявных 3 звезд)
 
     // Максимальное время ожидания одной вспышки (например, 5 секунды = 5000 мс)
     // Переводим в тики с учетом frequency_ms
-    const uint32_t max_round_ticks = 5000 / frequency_ms; 
+    uint32_t max_round_ticks = frequency_ms ? (5000 / frequency_ms) : 5000;
+    if (max_round_ticks < 1) {
+        max_round_ticks = 1;
+    }
 
     while (current_game == GAME_STATE_FLASH) {
         uint16_t pressed_buttons = read_arcade_buttons();
@@ -236,8 +240,9 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms) {
                 if (pressed_buttons == current_target_mask) {
                     // Успех! Гасим мишень
                     write_arcade_leds(0x0000);
-                    
+
                     total_game_ticks += round_ticks_counter;
+                    hits_done++;
                     uint32_t reaction_ms = round_ticks_counter * frequency_ms;
                     
                     ESP_LOGI(TAG, "Hit! Reaction time: %lu ms", reaction_ms);
@@ -246,18 +251,27 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms) {
                     f_state = FLASH_SPAWN;
                 }
                 // 2. Проверяем таймаут раунда (если игрок «завис» или не успел)
-                if (round_ticks_counter >= max_round_ticks) {
+                // Только если все еще ждем попадание (после хита уже ушли в SPAWN).
+                if (f_state == FLASH_WAIT_HIT && round_ticks_counter >= max_round_ticks) {
                     ESP_LOGW(TAG, "Round timeout! Player didn't react within 5 seconds.");
                     f_state = FLASH_GAME_OVER;
                 }
                 break;
 
             case FLASH_GAME_OVER: {
-                uint32_t total_time_ms = total_game_ticks * frequency_ms;
-                score_session_avgms(rounds ? total_time_ms / rounds : 9999);
-                ESP_LOGI(TAG, "=== GAME OVER ===");
-                ESP_LOGI(TAG, "Completed rounds: %u", rounds);
-                ESP_LOGI(TAG, "Total time: %lu ms (%.2f seconds)", total_time_ms, (float)total_time_ms / 1000.0f);
+                // Фикс: если игрок не прошел все мишени (зевок/таймаут) — считаем по попаданиям,
+                // а не по среднему времени. Без нажатий: 0/rounds = 0% = 0 звезд (раньше делили 0/rounds = 0 мс = 3 звезды).
+                if (hits_done < rounds) {
+                    score_session_hits(hits_done, rounds);
+                    ESP_LOGI(TAG, "=== GAME OVER (incomplete) ===");
+                    ESP_LOGI(TAG, "Hits: %lu / %u (timeout, not all targets cleared)", (unsigned long)hits_done, rounds);
+                } else {
+                    uint32_t total_time_ms = total_game_ticks * frequency_ms;
+                    score_session_avgms(rounds ? total_time_ms / rounds : 9999);
+                    ESP_LOGI(TAG, "=== GAME OVER ===");
+                    ESP_LOGI(TAG, "Completed rounds: %u", rounds);
+                    ESP_LOGI(TAG, "Total time: %lu ms (%.2f seconds)", total_time_ms, (float)total_time_ms / 1000.0f);
+                }
                 
                 write_arcade_leds(0x0000);
                 vTaskDelay(pdMS_TO_TICKS(GAME_OVER_TIMEOUT_MS)); // Пауза перед возвратом в меню
