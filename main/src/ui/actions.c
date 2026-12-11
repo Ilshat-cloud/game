@@ -28,7 +28,7 @@ char result_score[96] = { 0 }; // буфер переменной result_score �
 static void apply_settings_from_level(int gid, int level);
 static void levels_refresh_timer(lv_timer_t *t);
 static void ui_levels_refresh(int gid);
-static void ui_refresh_points_all(void); // очки: var + прямые записи в pts_main/levels/game/result
+void ui_refresh_points_all(void); // очки: var + прямые записи в pts_main/levels/game/result
 // Блокировка Старт/Стоп + экран Result (game over)
 static void ui_update_game_buttons(bool running);
 static void ensure_game_ui_timer(void);
@@ -429,7 +429,7 @@ void action_stop_current_game(lv_event_t * e) {
 // 1) var points_text (если лейблы привязаны в EEZ — подхватит тик);
 // 2) прямые записи в именованные лейблы (ГЛАВНЫЙ путь, от привязок не зависит).
 // Поиск по подстроке "очков" удален навсегда: он затирал легенду и не находил пустые лейблы.
-static void ui_refresh_points_all(void) {
+void ui_refresh_points_all(void) {
     char pbuf[32];
     snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)score_total_points());
     set_var_points_text(pbuf);

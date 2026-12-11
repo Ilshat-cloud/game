@@ -62,6 +62,7 @@ static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms,
 static void run_rhythm_game(uint8_t beats, uint32_t start_interval_ms, uint32_t min_interval_ms, uint32_t frequency_ms);
 static void UpdateLed(led_strip_handle_t led_strip);
 
+extern void ui_refresh_points_all(void);
 // Опрос 10 кнопок через MCP23S17 (CS1): бит (n-1) = 1, пока кнопка n нажата.
 // Зеркало на экранные круги — через ящик (lv_* только с ядра 0).
 static uint16_t s_last_btns = 0xFFFF;
@@ -1780,7 +1781,7 @@ void games_task(void *pvParameters) {
 
     led_strip_set_pixel(led_strip, 0, 123, 123, 123);
     led_strip_refresh(led_strip);
-    
+    ui_refresh_points_all();
 
     while (1) {
         UpdateLed(led_strip); // Обновляем цвет светодиода на плате
