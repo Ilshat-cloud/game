@@ -19,6 +19,7 @@ extern "C" {
 
 void ui_mb_init(void); // вызвать один раз до старта игр (уже под мьютексом LVGL)
 void ui_mb_poll(void); // вызывать из LVGL-контекста (tick экрана / lv_timer)
+void ui_mb_invalidate_mirror(void); // при входе на игровой экран, только из LVGL
 
 // Заявки (можно звать с любого ядра, потокобезопасно):
 void ui_mb_celebrate(void);          // салют на активном экране

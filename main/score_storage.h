@@ -32,6 +32,7 @@ extern score_data_t g_score;
 void score_storage_init(void);
 void score_storage_save(void);
 void score_storage_reset(void);
+void score_get_snapshot(score_data_t *out);
 
 const status_def_t *score_current_status(uint32_t points);
 int  score_game_index(int game_state_id); // GAME_STATE_* -> 0..11, -1 if menu/reserved
@@ -39,9 +40,10 @@ void score_add_result(int game_state_id, int level_1based_10max, int stars_0_3, 
 // Суммарный счёт-интегратор по всем играм и уровням (для чипов очков в UI).
 uint32_t score_total_points(void);
 // Сессия текущей игры (ставится из экшенов, читается движком в GAME_OVER)
-void score_session_begin(int game_state_id, int level_1_10);
+void score_session_begin(int game_state_id, int level_1_10, uint32_t session_id);
 void score_session_hits(uint32_t got, uint32_t total); // попадания из total
 void score_session_avgms(uint32_t avg_ms);             // средняя реакция
+void score_session_flash(uint32_t got, uint32_t total, uint32_t avg_ms);
 void score_session_win(bool win);                      // победа/поражение
 // true, если секретный уровень только что открылся (и помечаем показанным)
 bool score_secret_fresh(int game_state_id);
@@ -57,6 +59,7 @@ typedef enum {
 
 typedef struct {
     bool ready;          // есть непоказанный результат
+    uint32_t session_id; // защита от показа результата отменённой игры
     int game_id;         // 2..13
     int level;           // 1..10
     int stars;           // 0..3 уже посчитанные

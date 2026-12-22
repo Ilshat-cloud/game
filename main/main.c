@@ -6,8 +6,12 @@
 #include "score_storage.h"
 #include "mcp23s17.h"
 #include "ui_mailbox.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *TAG = "lvgl_port";
+
+void app_main(void);
 
 void app_main(void)
 {
@@ -20,11 +24,13 @@ void app_main(void)
     }
 
     score_storage_init(); // NVS: очки/звёзды/открытые уровни
-    if (bsp_display_lock(-1)) {
-        ui_init();
-        ui_mb_init(); // ящик игра->экран (таймер LVGL на ядре 0)
-        bsp_display_unlock();
+    if (!bsp_display_lock(-1)) {
+        ESP_LOGE(TAG, "Failed to lock LVGL");
+        return;
     }
+    ui_init();
+    ui_mb_init();
+    bsp_display_unlock();
 
     // SPI-расширители: кнопки (CS1=IO17) + светодиоды (CS0=IO10), 5 МГц
     {

@@ -25,9 +25,9 @@ const game_legend_t *legend_for_game(int game_state_id);
 // (раунды/время берутся из уже применённых настроек).
 void legend_describe(int game_id, int level, const game_settings_t *gs, char *buf, size_t len);
 
-// Показать легенду на экране игры scr (без имён виджетов из EEZ:
-// лейбл ищется по тексту прошлой легенды). Вызывать после lv_scr_load.
-void ui_show_legend(lv_obj_t *scr, int game_id, int level);
+// Показать легенду: обновить EEZ-переменную, затем попробовать лейбл.
+// Вызывать только из LVGL после lv_scr_load.
+void ui_show_legend(lv_obj_t *scr, int game_id, int level, const game_settings_t *settings);
 
 #ifdef __cplusplus
 }

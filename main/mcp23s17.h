@@ -43,11 +43,11 @@ extern "C" {
 esp_err_t mcp23s17_init(void);
 
 // Маска 10 кнопок: бит (n-1) = 1, если кнопка n НАЖАТА (железо даёт 0 при нажатии).
-// Внутри антидребезг ~15 мс. Вызывать из games_task (не из ISR).
+// Дребезг подавляется аппаратно; программного фильтра нет.
 uint16_t mcp23s17_read_buttons(void);
 
 // Маска 10 светодиодов: бит (n-1) = 1 — LED n горит (на ногу выдаём 3.3V).
-void mcp23s17_write_leds(uint16_t mask);
+esp_err_t mcp23s17_write_leds(uint16_t mask);
 
 #ifdef __cplusplus
 }

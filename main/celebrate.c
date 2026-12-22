@@ -20,11 +20,12 @@ static int n_parts = 0;
 static lv_timer_t *fw_timer = NULL;
 static int fw_frame = 0;
 static int fw_bursts = 0;
-static uint8_t fw_color = 0;
+static lv_obj_t *fw_screen = NULL;
 
 // Прототипы локальных функций (реализация ниже)
 static void fw_spawn_burst(lv_obj_t *scr);
 static void fw_timer_cb(lv_timer_t *t);
+static void fw_stop(void);
 
 static void fw_spawn_burst(lv_obj_t *scr) {
     // залп из верхней половины экрана
@@ -37,6 +38,10 @@ static void fw_spawn_burst(lv_obj_t *scr) {
         float sp = 1.2f + (float)(rand() % 100) / 90.0f;
         ESP_LOGI(TAG, "FW burst on scr=%p n=%d", (void*)scr, n_parts);
         lv_obj_t *led = lv_led_create(scr);
+        if (led == NULL) {
+            ESP_LOGE(TAG, "Cannot create firework particle");
+            break;
+        }
         lv_led_set_color(led, lv_color_hex(hex));
         lv_led_set_brightness(led, LV_LED_BRIGHT_MAX);
         lv_obj_set_size(led, 14, 14);
@@ -50,8 +55,29 @@ static void fw_spawn_burst(lv_obj_t *scr) {
     }
 }
 
+static void fw_stop(void) {
+    game_request_idle_leds(0);
+    for (int i = 0; i < n_parts; i++) {
+        if (parts[i].life > 0 && lv_obj_is_valid(parts[i].led)) {
+            lv_obj_delete(parts[i].led);
+        }
+    }
+    n_parts = 0;
+    fw_frame = 0;
+    fw_bursts = 0;
+    fw_screen = NULL;
+    if (fw_timer != NULL) {
+        lv_timer_delete(fw_timer);
+        fw_timer = NULL;
+    }
+}
+
 static void fw_timer_cb(lv_timer_t *t) {
     (void)t;
+    if (game_is_running() || !lv_obj_is_valid(fw_screen) || lv_screen_active() != fw_screen) {
+        fw_stop();
+        return;
+    }
     fw_frame++;
     if (fw_bursts < 3 && fw_frame == fw_bursts * 14) {
         fw_spawn_burst(lv_screen_active());
@@ -59,12 +85,13 @@ static void fw_timer_cb(lv_timer_t *t) {
     }
     // бегучка по физическим LED (игра не идёт — шина свободна)
     if (fw_frame % 3 == 0) {
-        write_arcade_leds((uint16_t)(1u << (fw_frame % 10)));
+        game_request_idle_leds((uint16_t)(1u << (fw_frame % 10)));
     }
 
     for (int i = 0; i < n_parts; i++) {
         fw_part_t *p = &parts[i];
-        if (p->life <= 0) {
+        if (p->life <= 0 || !lv_obj_is_valid(p->led)) {
+            p->life = 0;
             continue;
         }
         p->vy += 0.22f;
@@ -78,15 +105,7 @@ static void fw_timer_cb(lv_timer_t *t) {
         }
     }
     if (fw_frame > 90) {
-        write_arcade_leds(0x0000);
-        for (int i = 0; i < n_parts; i++) {
-            if (parts[i].life > 0) {
-                lv_obj_delete(parts[i].led);
-            }
-        }
-        n_parts = 0; fw_frame = 0; fw_bursts = 0;
-        lv_timer_delete(fw_timer);
-        fw_timer = NULL;
+        fw_stop();
         ESP_LOGI(TAG, "fireworks done");
     }
 }
@@ -95,12 +114,20 @@ void celebrate_fireworks(void) {
     if (fw_timer) {
         return; // уже летит
     }
-    n_parts = 0; fw_frame = 0; fw_bursts = 0; fw_color = 0;
-    ESP_LOGI(TAG, "BOOM scr=%p", (void*)lv_screen_active());
-    // первый залп сразу, не ждём таймер
-    fw_spawn_burst(lv_screen_active());
-    fw_bursts = 1;
+    n_parts = 0; fw_frame = 0; fw_bursts = 0;
+    fw_screen = lv_screen_active();
+    if (fw_screen == NULL || game_is_running()) {
+        return;
+    }
     fw_timer = lv_timer_create(fw_timer_cb, 35, NULL);
+    if (fw_timer == NULL) {
+        fw_screen = NULL;
+        ESP_LOGE(TAG, "Could not create fireworks timer");
+        return;
+    }
+    ESP_LOGI(TAG, "BOOM scr=%p", (void*)fw_screen);
+    fw_spawn_burst(fw_screen);
+    fw_bursts = 1;
 }
 
 void levels_after_refresh(int gid) {

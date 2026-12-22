@@ -23,6 +23,8 @@ static const char *TAG = "mcp23s17";
 static spi_device_handle_t s_dev_btn = NULL;
 static spi_device_handle_t s_dev_led = NULL;
 static bool s_inited = false;
+static bool s_owns_bus = false;
+static unsigned s_read_errors = 0;
 
 // Последнее удачное чтение (возвращаем при ошибке SPI, без фильтрации:
  // дребезг давят конденсаторы на кнопках, нужен максимум скорости)
@@ -80,6 +82,8 @@ esp_err_t mcp23s17_init(void) {
     } else if (r != ESP_OK) {
         ESP_LOGE(TAG, "spi_bus_initialize failed: %s", esp_err_to_name(r));
         return r;
+    } else {
+        s_owns_bus = true;
     }
 
     spi_device_interface_config_t devcfg = {
@@ -91,28 +95,48 @@ esp_err_t mcp23s17_init(void) {
     r = spi_bus_add_device(MCP_SPI_HOST, &devcfg, &s_dev_btn);
     if (r != ESP_OK) {
         ESP_LOGE(TAG, "add buttons dev failed: %s", esp_err_to_name(r));
+        if (s_owns_bus) {
+            spi_bus_free(MCP_SPI_HOST);
+            s_owns_bus = false;
+        }
         return r;
     }
     devcfg.spics_io_num = MCP_CS_LEDS;
     r = spi_bus_add_device(MCP_SPI_HOST, &devcfg, &s_dev_led);
     if (r != ESP_OK) {
         ESP_LOGE(TAG, "add leds dev failed: %s", esp_err_to_name(r));
+        spi_bus_remove_device(s_dev_btn);
+        s_dev_btn = NULL;
+        if (s_owns_bus) {
+            spi_bus_free(MCP_SPI_HOST);
+            s_owns_bus = false;
+        }
         return r;
     }
 
-    // --- Кнопки: всё входы + подтяжки к 3.3V, прерывания выкл, IOCON ---
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_btn, MCP_IOCON, MCP_IOCON_VAL));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_btn, MCP_IODIRA, 0xFF));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_btn, MCP_IODIRB, 0xFF));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_btn, MCP_GPPUA, 0xFF));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_btn, MCP_GPPUB, 0xFF));
-
-    // --- LED: всё выходы, всё погашено ---
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_led, MCP_IOCON, MCP_IOCON_VAL));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_led, MCP_IODIRA, 0x00));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_led, MCP_IODIRB, 0x00));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_led, MCP_OLATA, 0x00));
-    ESP_ERROR_CHECK(mcp_write_reg(s_dev_led, MCP_OLATB, 0x00));
+    // При ошибке возвращаем её вызывающему; не перезагружаем приложение.
+    const struct { spi_device_handle_t dev; uint8_t reg, val; } init_regs[] = {
+        {s_dev_btn, MCP_IOCON, MCP_IOCON_VAL}, {s_dev_btn, MCP_IODIRA, 0xFF},
+        {s_dev_btn, MCP_IODIRB, 0xFF}, {s_dev_btn, MCP_GPPUA, 0xFF},
+        {s_dev_btn, MCP_GPPUB, 0xFF}, {s_dev_led, MCP_IOCON, MCP_IOCON_VAL},
+        {s_dev_led, MCP_OLATA, 0}, {s_dev_led, MCP_OLATB, 0},
+        {s_dev_led, MCP_IODIRA, 0}, {s_dev_led, MCP_IODIRB, 0},
+    };
+    for (unsigned i = 0; i < sizeof(init_regs) / sizeof(init_regs[0]); i++) {
+        r = mcp_write_reg(init_regs[i].dev, init_regs[i].reg, init_regs[i].val);
+        if (r != ESP_OK) {
+            ESP_LOGE(TAG, "register init failed: %s", esp_err_to_name(r));
+            spi_bus_remove_device(s_dev_led);
+            spi_bus_remove_device(s_dev_btn);
+            s_dev_led = NULL;
+            s_dev_btn = NULL;
+            if (s_owns_bus) {
+                spi_bus_free(MCP_SPI_HOST);
+                s_owns_bus = false;
+            }
+            return r;
+        }
+    }
 
     s_inited = true;
     ESP_LOGI(TAG, "two MCP23S17 ready: BTN cs=%d, LED cs=%d, %d Hz",
@@ -126,8 +150,16 @@ uint16_t mcp23s17_read_buttons(void) {
         return 0;
     }
     if (mcp_read_regs(s_dev_btn, MCP_GPIOA, b, 2) != ESP_OK) {
+        if (++s_read_errors == 3) {
+            ESP_LOGE(TAG, "button SPI read failed repeatedly; releasing buttons");
+        }
+        if (s_read_errors >= 3) {
+            s_read_errors = 3;
+            s_last_ok = 0;
+        }
         return s_last_ok;
     }
+    s_read_errors = 0;
 
     // Кнопка притянута к земле при нажатии => нажата = бит 0.
     // Без софтверного фильтра: дребезг давят конденсаторы, отдаём сырые данные сразу.
@@ -135,9 +167,9 @@ uint16_t mcp23s17_read_buttons(void) {
     return s_last_ok;
 }
 
-void mcp23s17_write_leds(uint16_t mask) {
-    if (s_dev_led == NULL) {
-        return;
+esp_err_t mcp23s17_write_leds(uint16_t mask) {
+    if (!s_inited || s_dev_led == NULL) {
+        return ESP_ERR_INVALID_STATE;
     }
     mask &= MCP_BTN_MASK_ALL; // только 10 бит, GPB2..7 всегда 0
     spi_transaction_t t = { 0 };
@@ -151,4 +183,5 @@ void mcp23s17_write_leds(uint16_t mask) {
     if (r != ESP_OK) {
         ESP_LOGE(TAG, "led write failed: %s", esp_err_to_name(r));
     }
+    return r;
 }

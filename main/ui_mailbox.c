@@ -1,113 +1,93 @@
 #include "ui_mailbox.h"
 #include "lvgl.h"
 #include "screens.h"
-#include "esp_log.h"
-
-static const char *MB_TAG = "UI_MAILBOX"; // led_1..led_10 (Name виджетов из EEZ)
 #include "celebrate.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
 
-// Прототипы локальных функций (реализация ниже)
-static void ui_mb_timer_cb(lv_timer_t *t);
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static bool s_celebrate_pending;
+static uint16_t s_leds;
+static uint16_t s_btns;
+static lv_timer_t *s_timer;
+static lv_obj_t *s_last_objects[10];
+static uint32_t s_last_colors[10];
+static bool s_color_valid[10];
+
+static void ui_mb_timer_cb(lv_timer_t *timer);
 static void ui_mb_apply_mirror(uint16_t leds, uint16_t btns);
 
-// Ящик: заявки от игры. Мьютекс не нужен: пишем/читаем атомарно,
-// гонка = повтор тика (50 мс), глазом не видно.
-static volatile bool s_celebrate_pending = false;
-static volatile bool s_mirror_leds_pending = false;
-static volatile bool s_mirror_btns_pending = false;
-static uint16_t s_mirror_leds = 0;
-static uint16_t s_mirror_btns = 0;
-// Текущее состояние экрана. Старт с невозможной метки, чтобы первая
-// реальная маска гарантированно отрисовалась (без дёрга дальше —
-// сверяем маски и не трогаем стиль, если совпали).
-static uint16_t s_shown_leds = 0xFFFF;
-static uint16_t s_shown_btns = 0xFFFF;
-
-static lv_timer_t *s_mb_timer = NULL;
-
 void ui_mb_init(void) {
-    if (s_mb_timer != NULL) {
-        return;
+    if (s_timer == NULL) {
+        s_timer = lv_timer_create(ui_mb_timer_cb, 50, NULL);
+        if (s_timer == NULL) {
+            ESP_LOGE("UI_MAILBOX", "Failed to create timer");
+        }
     }
-    s_mb_timer = lv_timer_create(ui_mb_timer_cb, 50, NULL);
 }
-
 void ui_mb_celebrate(void) {
+    portENTER_CRITICAL(&s_lock);
     s_celebrate_pending = true;
+    portEXIT_CRITICAL(&s_lock);
 }
-
 void ui_mb_mirror_leds(uint16_t leds) {
-    s_mirror_leds = (uint16_t)(leds & 0x03FFu);
-    s_mirror_leds_pending = true;
+    portENTER_CRITICAL(&s_lock);
+    s_leds = leds & 0x03FFu;
+    portEXIT_CRITICAL(&s_lock);
 }
-
 void ui_mb_mirror_btns(uint16_t btns) {
-    s_mirror_btns = (uint16_t)(btns & 0x03FFu);
-    s_mirror_btns_pending = true;
+    portENTER_CRITICAL(&s_lock);
+    s_btns = btns & 0x03FFu;
+    portEXIT_CRITICAL(&s_lock);
 }
-
-// Исполняется в контексте LVGL (ядро 0, мьютекс уже взят адаптером).
-static void ui_mb_timer_cb(lv_timer_t *t) {
-    //static int s_mb_ticks = 0;
-    // if ((++s_mb_ticks % 20) == 0) {
-    //    // ESP_LOGI(MB_TAG, "timer alive, leds=0x%03X btns=0x%03X shown=%03X/%03X", s_mirror_leds, s_mirror_btns, s_shown_leds, s_shown_btns);
-    // }
-    (void)t;
-    if (s_celebrate_pending) {
-        s_celebrate_pending = false;
+// Вызывается только из LVGL при переходе на игровой экран.
+void ui_mb_invalidate_mirror(void) {
+    for (int i = 0; i < 10; i++) {
+        s_color_valid[i] = false;
+    }
+}
+static void ui_mb_timer_cb(lv_timer_t *timer) {
+    (void)timer;
+    bool celebrate;
+    uint16_t leds, btns;
+    portENTER_CRITICAL(&s_lock);
+    celebrate = s_celebrate_pending;
+    s_celebrate_pending = false;
+    leds = s_leds;
+    btns = s_btns;
+    portEXIT_CRITICAL(&s_lock);
+    if (celebrate) {
         celebrate_fireworks();
     }
-    if (s_mirror_leds_pending || s_mirror_btns_pending) {
-        if (s_mirror_leds_pending) {
-            s_mirror_leds_pending = false;
-            s_shown_leds = s_mirror_leds;
-        }
-        if (s_mirror_btns_pending) {
-            s_mirror_btns_pending = false;
-            s_shown_btns = s_mirror_btns;
-        }
-        ui_mb_apply_mirror(s_shown_leds, s_shown_btns);
-    }
+    // Перепроверяем объекты и при отсутствии новых масок: экран мог создаться позже.
+    ui_mb_apply_mirror(leds, btns);
 }
-
-// Круги в порядке твоего списка: led_1..led_5, led_7, led_8, led_9, led_6, led_10.
-// Бит (n-1): сначала фиолетовый кнопки, поверх — белый светодиода.
-static int s_mb_applied = 0;
-
 static void ui_mb_apply_mirror(uint16_t leds, uint16_t btns) {
-    int nulls = 0;
     lv_obj_t *circles[10] = {
         objects.led_1, objects.led_2, objects.led_3, objects.led_4, objects.led_5,
-        objects.led_7, objects.led_8, objects.led_9, objects.led_6, objects.led_10,
+        objects.led_6, objects.led_7, objects.led_8, objects.led_9, objects.led_10,
     };
     for (int i = 0; i < 10; i++) {
         lv_obj_t *c = circles[i];
-        if (c == NULL) {
-            nulls++;
+        uint16_t bit = (uint16_t)(1u << i);
+        uint32_t col = (btns & bit) ? UI_MB_BTN_ON : ((leds & bit) ? UI_MB_LED_ON : UI_MB_OFF);
+        if (c == NULL || !lv_obj_is_valid(c)) {
+            s_color_valid[i] = false;
             continue;
         }
-        bool b = (btns & (uint16_t)(1u << i)) != 0;
-        bool l = (leds & (uint16_t)(1u << i)) != 0;
-        uint32_t col = UI_MB_OFF;
-        if (b) {
-            col = UI_MB_BTN_ON;
-        }
-        if (l) {
-            col = UI_MB_LED_ON;
+        if (s_color_valid[i] && s_last_objects[i] == c && s_last_colors[i] == col) {
+            continue;
         }
         lv_obj_set_style_bg_color(c, lv_color_hex(col), LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_obj_set_style_bg_grad_color(c, lv_color_hex(col), LV_PART_MAIN | LV_STATE_DEFAULT);
-    }
-    if (((++s_mb_applied % 10) == 1) || (nulls > 0)) {
-        ESP_LOGI(MB_TAG, "applied leds=0x%03X btns=0x%03X nulls=%d", leds, btns, nulls);
+        s_last_objects[i] = c;
+        s_last_colors[i] = col;
+        s_color_valid[i] = true;
     }
 }
-
 void ui_mb_poll(void) {
-    // Совместимость: если lv_timer не завёлся, исполняем заявки прямо здесь
-    // (вызывать только из LVGL-контекста!).
-    if (s_mb_timer == NULL) {
+    if (s_timer == NULL) {
         ui_mb_timer_cb(NULL);
     }
 }

@@ -86,7 +86,16 @@ typedef enum {
         RHYTHM_GAME_OVER
     } rhythm_state_t;
     
-// Функция опроса кнопок (заглушка, возвращает битовую маску 10 кнопок)
+// Управление из UI. Команды и параметры копируются между ядрами атомарно.
+// Возвращает номер сессии или 0, если запустить игру не удалось.
+uint32_t game_request_start(game_state_t game, int level, const game_settings_t *settings);
+void game_request_stop(void);
+bool game_is_running(void);
+bool game_session_is_current(uint32_t session_id);
+// Физические LED в меню: запрос обрабатывает только games_task.
+void game_request_idle_leds(uint16_t mask);
+
+// Функции ниже вызываются только из games_task.
 uint16_t read_arcade_buttons(void);
 void write_arcade_leds(uint16_t led_mask);
 // Основная задача игр, работающая на ядре 1

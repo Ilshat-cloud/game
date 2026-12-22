@@ -1,4 +1,5 @@
 #include "legends.h"
+#include "vars.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -249,7 +250,8 @@ static lv_obj_t *legend_find_label(lv_obj_t *root, const char *want) {
 static void legend_timer_cb(lv_timer_t *t) {
     (void)t;
     s_pending_timer = NULL;
-    if (s_pending_scr == NULL) {
+    if (s_pending_scr == NULL || !lv_obj_is_valid(s_pending_scr)) {
+        s_pending_scr = NULL;
         return;
     }
     lv_obj_t *lab = legend_find_label(s_pending_scr, s_last_shown);
@@ -264,14 +266,17 @@ static void legend_timer_cb(lv_timer_t *t) {
     s_pending_scr = NULL;
 }
 
-void ui_show_legend(lv_obj_t *scr, int game_id, int level) {
-    extern game_settings_t game_settings;
-    legend_describe(game_id, level, &game_settings, s_pending_text, sizeof(s_pending_text));
+void ui_show_legend(lv_obj_t *scr, int game_id, int level, const game_settings_t *settings) {
+    legend_describe(game_id, level, settings, s_pending_text, sizeof(s_pending_text));
+    // Главный путь — EEZ-переменная; поиск лейбла остаётся резервным.
+    set_var_legend_of_game(s_pending_text);
     s_pending_scr = scr;
     if (s_pending_timer != NULL) {
         lv_timer_delete(s_pending_timer);
         s_pending_timer = NULL;
     }
     s_pending_timer = lv_timer_create(legend_timer_cb, 300, NULL);
-    lv_timer_set_repeat_count(s_pending_timer, 1);
+    if (s_pending_timer != NULL) {
+        lv_timer_set_repeat_count(s_pending_timer, 1);
+    }
 }

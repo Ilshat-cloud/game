@@ -1,6 +1,7 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/2",
+    "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/3",
+    "selectedActionObject": "[gameUI.v12-rhythm.eez-project]:/actions/1",
     "subnavigationSelectedItems": {}
   },
   "layoutModel": {
@@ -187,9 +188,32 @@
               "type": "tabset",
               "id": "EDITORS",
               "weight": 65,
+              "selected": 3,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
+                {
+                  "type": "tab",
+                  "id": "#6fea38a1-7c64-48b6-aabd-df1d763d0364",
+                  "name": "Levels",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[gameUI.v12-rhythm.eez-project]:/userPages/1",
+                    "permanent": true
+                  },
+                  "icon": "svg:page"
+                },
+                {
+                  "type": "tab",
+                  "id": "#6c4b6f70-dd7e-439e-af44-9308a124f053",
+                  "name": "Main",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[gameUI.v12-rhythm.eez-project]:/userPages/0",
+                    "permanent": true
+                  },
+                  "icon": "svg:page"
+                },
                 {
                   "type": "tab",
                   "id": "#26c16fd4-579f-4b65-80cd-1cb58976ef96",
@@ -1064,6 +1088,10 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
+          "0": {
+            "0": {},
+            "1": {}
+          },
           "12": {}
         }
       },
@@ -1085,11 +1113,36 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
+          "3": {},
+          "4": {},
           "5": {
-            "10": {
-              "$selected": true
-            }
-          }
+            "10": {}
+          },
+          "6": {}
+        }
+      },
+      "transform": {
+        "translate": {
+          "x": -400,
+          "y": -40
+        },
+        "scale": 1
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[gameUI.v12-rhythm.eez-project]:/userPages/3[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {
+          "0": {},
+          "3": {},
+          "8": {},
+          "9": {}
         }
       },
       "transform": {
@@ -1106,26 +1159,17 @@
         "scrollLeft": 0
       }
     },
-    "[gameUI.v12-rhythm.eez-project]:/userPages/3[flow-state]": {
-      "selectionFront": {},
-      "selectionBack": {},
-      "transform": {
-        "translate": {
-          "x": -400,
-          "y": -240
-        },
-        "scale": 1
-      },
-      "timeline": {
-        "isEditorActive": false,
-        "position": 0,
-        "secondToPx": 200,
-        "scrollLeft": 0
-      }
-    },
     "[gameUI.v12-rhythm.eez-project]:/userPages/1[flow-state]": {
       "selectionFront": {},
-      "selectionBack": {},
+      "selectionBack": {
+        "0": {
+          "0": {},
+          "3": {},
+          "4": {},
+          "5": {},
+          "13": {}
+        }
+      },
       "transform": {
         "translate": {
           "x": -400,
@@ -1154,7 +1198,10 @@
   "selectedStylePropertyName": "",
   "lvglPart": "MAIN",
   "lvglState": "DEFAULT",
-  "lvglExpandedPropertiesGroup": [],
+  "lvglExpandedPropertiesGroup": [
+    "BACKGROUND",
+    "BORDER"
+  ],
   "showInactiveFlowsInDebugger": true,
   "globalFlowZoom": true,
   "flowZoom": 1,
