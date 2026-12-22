@@ -5,6 +5,9 @@
 #include <stdbool.h>
 
 #define GAME_OVER_TIMEOUT_MS 3000 // Время ожидания перед возвратом в меню после окончания игры
+#define GAME_REACTION_SLOW_MS 600u
+#define GAME_REACTION_FAST_MS 100u
+#define GAME_BUTTON_POLL_MS 10u
 // Перечисление всех игровых режимов
 typedef enum {
     GAME_STATE_MENU = 0,
@@ -56,7 +59,8 @@ typedef struct{
         uint32_t frequency_ms;   // Период опроса в миллисекундах
         uint32_t game_duriation_sec; // Длительность игры в секундах (для игр с таймером)
         uint32_t difficulty_level1; // Уровень сложности (для игр с настройкой других параметров закидываем сюда)
-        uint32_t difficulty_level2; // Уровень сложности (для игр с настройкой других параметров закидываем сюда)
+        uint32_t difficulty_level2; // Параметр игры
+        uint32_t reaction_ms;       // Окно реакции на одну цель, миллисекунды
     } game_settings_t;
 
 typedef enum {

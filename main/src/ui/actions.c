@@ -13,6 +13,7 @@
 
 static game_settings_t game_settings;
 static uint32_t s_ui_session = 0;
+static lv_timer_t *s_game_ui_timer = NULL;
 int game_id=0;
 static int s_level = 1; // выбранный уровень 1..10 (10 = секретный)
 char legend_of_game[768] = { 0 };
@@ -22,7 +23,6 @@ char result_note[96] = { 0 };  // буфер переменной result_note и
 char result_score[96] = { 0 }; // буфер переменной result_score из EEZ (metrics_points на экране result)
 // Прототипы локальных функций (реализация ниже)
 static void apply_settings_from_level(int gid, int level);
-static void levels_refresh_timer(lv_timer_t *t);
 static void ui_levels_refresh(int gid);
 static void ui_refresh_points_all(void); // очки: var + прямые записи
 // Блокировка Старт/Стоп + экран Result (game over)
@@ -133,11 +133,7 @@ void action_game_start(lv_event_t * e){
             set_var_legend_of_game("Что-то пошло не так. Неизвестная игра. Нажмите назад, чтобы вернуться в меню.");
             break;
     }
-    // objects.ui_label_legend УДАЛЁН из проекта — показ выключен.
-    // Текст легенды уже лежит в варе (set_var выше).
-    // Как вернуть показ: в EEZ дай лейблу легенды Name=legend_label,
-    // Generate, раскомментируй строку ниже:
-    // lv_label_set_text(objects.legend_label, get_var_legend_of_game());
+    // Полная легенда показывается при выборе уровня (ui_show_legend).
     lv_scr_load(objects.levels);
     ui_levels_refresh(game_id);
     levels_after_refresh(game_id);
@@ -173,7 +169,10 @@ static void apply_settings_from_level(int gid, int level) {
         duration_val = 1;
     }
     game_settings.rounds = (rounds_val > 255) ? 255 : (uint8_t)rounds_val;
-    game_settings.frequency_ms = 10; // Опрос не зависит от сложности.
+    game_settings.frequency_ms = GAME_BUTTON_POLL_MS; // опрос быстрее окна ответа
+    uint32_t reaction_level = level > 9 ? 8u : (uint32_t)(level - 1);
+    game_settings.reaction_ms = GAME_REACTION_SLOW_MS -
+        ((GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS) * reaction_level) / 8u;
     game_settings.game_duriation_sec = ((uint32_t)duration_val * 120U) / 100U;
     uint32_t dd = (uint32_t)(((level - 1) * 100) / 8);
     if (dd > 100) {
@@ -181,17 +180,15 @@ static void apply_settings_from_level(int gid, int level) {
     }
     switch (gid) {
         case GAME_STATE_CANDLE_SHOOT:
-            game_settings.difficulty_level1 = 3000U - (dd * 2200U) / 100U;
+            game_settings.difficulty_level1 = game_settings.reaction_ms;
             break;
         case GAME_STATE_SECRET_CODE:
             game_settings.difficulty_level1 = 2U + (dd * 3U) / 100U;
             game_settings.difficulty_level2 = 8U - (dd * 6U) / 100U;
             break;
         case GAME_STATE_TRAFFIC_LIGHT:
-            game_settings.difficulty_level1 = 2500U - (dd * 1800U) / 100U;
-            break;
         case GAME_STATE_MIRROR:
-            game_settings.difficulty_level1 = 2U + (dd * 3U) / 100U;
+            game_settings.difficulty_level1 = game_settings.reaction_ms;
             break;
         case GAME_STATE_ELECTRIC_CIRCUIT:
             game_settings.difficulty_level1 = 3U + (dd * 4U) / 100U;
@@ -201,14 +198,14 @@ static void apply_settings_from_level(int gid, int level) {
             game_settings.difficulty_level2 = 3U - (dd * 2U) / 100U;
             break;
         case GAME_STATE_PILOT_NAVIGATOR:
-            game_settings.difficulty_level1 = 4000U - (dd * 2500U) / 100U;
-            game_settings.difficulty_level2 = 1800U - (dd * 1200U) / 100U;
+            game_settings.difficulty_level1 = game_settings.reaction_ms;
+            game_settings.difficulty_level2 = game_settings.reaction_ms;
             break;
         case GAME_STATE_RHYTHM:
-            // diff1: стартовый темп в мс (от 1100 мс на 1 ур. до 500 мс на 9 ур.)
-            game_settings.difficulty_level1 = 1100U - (dd * 600U) / 100U;
-            // diff2: предел ускорения в мс (от 500 мс на 1 ур. до 220 мс на 9 ур.)
-            game_settings.difficulty_level2 = 500U - (dd * 280U) / 100U;
+            // Удар и пауза равны: время на ответ начинается с reaction_ms.
+            // После каждого четвёртого удара темп ускоряется до 100 мс на ответ.
+            game_settings.difficulty_level1 = 2U * game_settings.reaction_ms;
+            game_settings.difficulty_level2 = 2U * GAME_REACTION_FAST_MS;
             break;
         default:
             game_settings.difficulty_level1 = dd;
@@ -216,127 +213,71 @@ static void apply_settings_from_level(int gid, int level) {
             break;
     }
     ESP_LOGI("UI_ACTIONS",
-             "Game ID %d level %d settings saved: rounds=%u, freq_ms=%lu, dur_sec=%lu, diff1=%lu, diff2=%lu",
+             "Game %d level %d: rounds=%u, poll=%lu ms, response=%lu ms, duration=%lu s, diff1=%lu, diff2=%lu",
              gid, level,
              game_settings.rounds,
              (unsigned long)game_settings.frequency_ms,
+             (unsigned long)game_settings.reaction_ms,
              (unsigned long)game_settings.game_duriation_sec,
              (unsigned long)game_settings.difficulty_level1,
              (unsigned long)game_settings.difficulty_level2);
 }
 
-// Обновление кругов Levels из NVS. Без имён объектов: круги 104x104 ищутся
-// перебором детей активного экрана. Нужно имя картинок из ui/images.h:
-// ПРОВЕРЬ: img_star_on_20 / img_star_off_20 (иначе поправь 2 слова ниже).
-static void levels_refresh_timer(lv_timer_t *t) {
-    int gid = (int)(intptr_t)lv_timer_get_user_data(t);
+// Уровни и звёзды из текущего screens.h (EEZ-проект v12).
+// Эти объекты создаются вместе со всеми экранами в ui_init().
+static void ui_levels_refresh(int gid) {
     int gi = score_game_index(gid);
-    ESP_LOGI("UI_ACTIONS", "LVLREFRESH gid=%d gi=%d", gid, gi);
-    if (gi < 0 || gid != game_id) {
+    if (gi < 0 || gid != game_id || objects.levels == NULL) {
         return;
     }
     score_data_t snapshot;
     score_get_snapshot(&snapshot);
     uint8_t unlocked = snapshot.unlocked[gi];
-    if (unlocked < 1) {
-        unlocked = 1;
-    }
-    if (unlocked > 10) {
-        unlocked = 10;
-    }
-    lv_obj_t *scr = objects.levels;
-    if (scr == NULL || lv_screen_active() != scr) {
-        return;
-    }
-    uint32_t nc = lv_obj_get_child_count(scr);
-    ESP_LOGI("UI_ACTIONS", "LVLREFRESH scr=%p kids=%lu unlocked=%d", (void*)scr, (unsigned long)nc, unlocked);
-    // --- обычные круги 104x104 (уровни 1..9) ---
-    lv_obj_t *circles[9];
-    int n = 0;
-    for (uint32_t i = 0; i < nc && n < 9; i++) {
-        lv_obj_t *c = lv_obj_get_child(scr, i);
-        int ww = lv_obj_get_width(c), hh = lv_obj_get_height(c);
-        // круг = roughly квадратная кнопка 80..120 (позиции могли двигать в EEZ)
-        if (ww >= 80 && ww <= 120 && hh >= 80 && hh <= 120) {
-            if (lv_obj_check_type(c, &lv_button_class) || lv_obj_get_child_count(c) > 0) {
-                circles[n++] = c;
+    lv_obj_t *levels[9] = {
+        objects.obj21, objects.obj22, objects.obj23, objects.obj24, objects.obj25,
+        objects.obj26, objects.obj27, objects.obj28, objects.obj29
+    };
+    lv_obj_t *locks[9] = {
+        NULL, objects.llock2, objects.llock3, objects.llock4, objects.llock5,
+        objects.llock6, objects.llock7, objects.llock8, objects.llock9
+    };
+    lv_obj_t *stars[9][3] = {
+        {objects.sl1_0, objects.sl1_1, objects.sl1_2},
+        {objects.sl2_0, objects.sl2_1, objects.sl2_2},
+        {objects.sl3_0, objects.sl3_1, objects.sl3_2},
+        {objects.sl4_0, objects.sl4_1, objects.sl4_2},
+        {objects.sl5_0, objects.sl5_1, objects.sl5_2},
+        {objects.sl6_0, objects.sl6_1, objects.sl6_2},
+        {objects.sl7_0, objects.sl7_1, objects.sl7_2},
+        {objects.sl8_0, objects.sl8_1, objects.sl8_2},
+        {objects.sl9_0, objects.sl9_1, objects.sl9_2}
+    };
+    for (int i = 0; i < 9; i++) {
+        bool open = i + 1 <= unlocked;
+        if (levels[i] != NULL) {
+            lv_obj_set_style_border_color(levels[i], lv_color_hex(open ? 0xFFFFFF : 0x3A3A45), 0);
+            lv_obj_set_style_shadow_color(levels[i], lv_color_hex(0xFFFFFF), 0);
+            lv_obj_set_style_shadow_width(levels[i], open ? 18 : 0, 0);
+            lv_obj_set_style_shadow_opa(levels[i], open ? 90 : 0, 0);
+        }
+        if (locks[i] != NULL) {
+            lv_obj_set_hidden(locks[i], open);
+        }
+        for (int star = 0; star < 3; star++) {
+            if (stars[i][star] != NULL) {
+                lv_image_set_src(stars[i][star],
+                    (open && star < snapshot.stars[gi][i]) ? &img_star_on_20 : &img_star_off_20);
             }
         }
     }
-    ESP_LOGI("UI_ACTIONS", "LVLREFRESH circles found: %d", n);
-    for (int li = 0; li < n; li++) {
-        int lv = li + 1;
-        bool open = (lv <= unlocked);
-        uint8_t nstars = open ? snapshot.stars[gi][li] : 0;
-        if (nstars > 3) {
-            nstars = 3;
-        }
-        lv_obj_t *imgs[4];
-        int m = 0;
-        uint32_t cc = lv_obj_get_child_count(circles[li]);
-        for (uint32_t i = 0; i < cc && m < 4; i++) {
-            lv_obj_t *w = lv_obj_get_child(circles[li], i);
-            if (lv_obj_check_type(w, &lv_image_class)) {
-                imgs[m++] = w;
-            }
-        }
-        ESP_LOGI("UI_ACTIONS", "LVLREFRESH lv=%d open=%d stars=%d imgkids=%d", lv, open, nstars, m);
-        // ОТКРЫТЫЙ КРУГ — БЕЛАЯ РАМКА + БЕЛОЕ СВЕЧЕНИЕ, закрытый — серая
-        if (open) {
-            lv_obj_set_style_border_color(circles[li], lv_color_hex(0xFFFFFF), 0);
-            lv_obj_set_style_shadow_color(circles[li], lv_color_hex(0xFFFFFF), 0);
-            lv_obj_set_style_shadow_width(circles[li], 18, 0);
-            lv_obj_set_style_shadow_opa(circles[li], 90, 0);
-        } else {
-            lv_obj_set_style_border_color(circles[li], lv_color_hex(0x3A3A45), 0);
-            lv_obj_set_style_shadow_width(circles[li], 0, 0);
-        }
-        int si = 0;
-        for (int k = 0; k < m; k++) {
-            if (m == 4 && k == 0) {
-                if (open) {
-                    lv_obj_add_flag(imgs[k], LV_OBJ_FLAG_HIDDEN); // LVGL9: lv_obj_set_hidden(x, true)
-                }
-                else {
-                    lv_obj_clear_flag(imgs[k], LV_OBJ_FLAG_HIDDEN); // LVGL9: lv_obj_set_hidden(x, false)
-                }
-            } else {
-                lv_image_set_src(imgs[k], (si < nstars) ? &img_star_on_20 : &img_star_off_20);
-                si++;
-            }
+    bool secret_open = unlocked >= 10;
+    lv_obj_t *secret[2] = {objects.secret_btn, objects.sskull};
+    for (int i = 0; i < 2; i++) {
+        if (secret[i] != NULL) {
+            lv_obj_set_hidden(secret[i], !secret_open);
         }
     }
-    // --- секретная кнопка: одна кнопка с черепом (slock удален) ---
-    // В EEZ secret_btn и sskull созданы скрытыми (HIDDEN). Показываем обе,
-    // когда секретка открыта (unlocked == 10, т.е. 9-й уровень на 2+ звезды).
-    // Работаем по именам из objects_t, а не поиском по размерам.
-    {
-        bool sopen = (unlocked >= 10);
-        if (objects.secret_btn != NULL) {
-            if (sopen) {
-                lv_obj_clear_flag(objects.secret_btn, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_add_flag(objects.secret_btn, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        if (objects.sskull != NULL) {
-            if (sopen) {
-                lv_obj_clear_flag(objects.sskull, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_add_flag(objects.sskull, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        ESP_LOGI("UI_ACTIONS", "LVLREFRESH secret sopen=%d", sopen);
-    }
-    // Счет на экране levels обновит ui_refresh_points_all (var + прямые виджеты).
     ui_refresh_points_all();
-}
-
-static void ui_levels_refresh(int gid) {
-    lv_timer_t *t = lv_timer_create(levels_refresh_timer, 350, (void *)(intptr_t)gid);
-    if (t != NULL) {
-        lv_timer_set_repeat_count(t, 1);
-    }
 }
 
 // Выбор уровня на экране Levels (userData кнопки = 1..10, 10 = секретный)
@@ -477,8 +418,6 @@ static void ui_update_game_buttons(bool running) {
         }
     }
 }
-
-static lv_timer_t *s_game_ui_timer = NULL;
 
 static void ensure_game_ui_timer(void) {
     if (s_game_ui_timer == NULL) {

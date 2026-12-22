@@ -34,6 +34,7 @@ static void score_defaults_locked(void);
 static bool score_save_locked(void);
 static void score_add_result_locked(int game, int level, int stars, uint32_t points);
 static void score_finish_locked(uint32_t pct);
+static uint32_t score_reaction_quality(uint32_t avg_ms);
 
 static void score_defaults_locked(void) {
     memset(&g_score, 0, sizeof(g_score));
@@ -209,11 +210,21 @@ void score_session_hits(uint32_t got, uint32_t total) {
     score_finish_locked(pct);
     xSemaphoreGive(s_mutex);
 }
+static uint32_t score_reaction_quality(uint32_t avg_ms) {
+    if (avg_ms <= GAME_REACTION_FAST_MS) {
+        return 100;
+    }
+    if (avg_ms >= GAME_REACTION_SLOW_MS) {
+        return 1;
+    }
+    return 1u + ((GAME_REACTION_SLOW_MS - avg_ms) * 99u + 250u) /
+                (GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS);
+}
 void score_session_avgms(uint32_t avg_ms) {
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     s_result.kind = SCORE_RES_AVGMS;
     s_result.avg_ms = avg_ms;
-    score_finish_locked(avg_ms <= 250 ? 100 : avg_ms <= 400 ? 70 : 40);
+    score_finish_locked(score_reaction_quality(avg_ms));
     xSemaphoreGive(s_mutex);
 }
 void score_session_flash(uint32_t got, uint32_t total, uint32_t avg_ms) {
@@ -222,8 +233,9 @@ void score_session_flash(uint32_t got, uint32_t total, uint32_t avg_ms) {
     s_result.got = got;
     s_result.total = total;
     s_result.avg_ms = avg_ms;
-    uint32_t quality = avg_ms <= 250 ? 100 : avg_ms <= 400 ? 70 : 40;
-    uint32_t pct = total ? (uint32_t)(((uint64_t)(got > total ? total : got) * quality) / total) : 0;
+    uint32_t quality = score_reaction_quality(avg_ms);
+    uint32_t counted = got > total ? total : got;
+    uint32_t pct = total ? (uint32_t)(((uint64_t)counted * quality + total - 1) / total) : 0;
     score_finish_locked(pct);
     xSemaphoreGive(s_mutex);
 }

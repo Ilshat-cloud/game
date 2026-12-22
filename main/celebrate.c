@@ -1,6 +1,6 @@
 #include "celebrate.h"
 #include "lvgl.h"
-#include "games.h"    // write_arcade_leds
+#include "games.h"    // game_request_idle_leds, game_is_running
 #include "score_storage.h"
 #include "esp_log.h"
 #include <stdlib.h>

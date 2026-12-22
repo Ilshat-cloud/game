@@ -1,6 +1,6 @@
 #include "legends.h"
 #include "vars.h"
-#include <string.h>
+#include "screens.h"
 #include <stdio.h>
 
 // Статика: тексты лежат во flash, грузить нечего, только читать.
@@ -18,7 +18,8 @@ static const game_legend_t GAME_LEGENDS[] = {
         "Горят все 10. Каждый раунд гаснут ДВА светодиода:\n"
         "один слева, один справа.\n"
         "Жми ОБЕ погасшие кнопки ОДНОВРЕМЕННО.\n"
-        "На пару даётся 2 секунды. Не успел или нажал не те, раунд сгорает, идёт следующий.\n"
+        "На пару ограниченное время: от 600 до 100 мс по уровню.\n"
+        "Не успел или нажал не те, раунд сгорает.\n"
     },
     // [3] Вспышка
     {
@@ -27,8 +28,8 @@ static const game_legend_t GAME_LEGENDS[] = {
         "Цель: минимальное суммарное время за все мишени.",
         "Как играть:\n"
         "Загорается ОДНА случайная кнопка, жми её мгновенно.\n"
-        "Сразу вспыхивает следующая. Замеряется общее время.\n"
-        "Чем меньше миллисекунд, тем больше звёзд."
+        "На ответ 600–100 мс по уровню, пропустил — конец.\n"
+        "Средняя реакция 100–600 мс влияет на очки и звёзды."
     },
     // [4] Память (Simon)
     {
@@ -47,8 +48,9 @@ static const game_legend_t GAME_LEGENDS[] = {
         "Успей поймать",
         "Цель: набить как можно больше кротов за время раунда.",
         "Как играть:\n"
-        "Крот, один горящий светодиод. Бей по нему крот тут же прыгает на новое место.\n"
-        "Время вышло, считаем кротов."
+        "Крот — горящий светодиод. Успей нажать на него.\n"
+        "Попал или время вышло — появится новый крот.\n"
+        "В конце считаются попадания и пропуски."
     },
     // [6] Свечи
     {
@@ -122,9 +124,10 @@ static const game_legend_t GAME_LEGENDS[] = {
         "Две руки сразу",
         "Цель: продержать баланс все этапы и набить цели штурмана.",
         "Как играть:\n"
-        "ЛЕВАЯ половина: ДЕРЖИ баланс, две светящиеся точки. Жми на них, пока они горят, чтобы удерживать баланс.\n"
-        "ПРАВАЯ половина: БЕЙ вспыхивающие цели, они меняются часто.\n"
-        "Пилот дотерпел все этапы, победа. Сорвал баланс, штраф."
+        "Левая половина — пилот: удерживай две горящие кнопки.\n"
+        "Правая половина — штурман: нажми обе горящие кнопки.\n"
+        "Пилот проверяется в конце этапа; штурману нужно\n"
+        "успеть до смены пары. После нажатия отпусти кнопки."
     },
     // [13] Ритм
     {
@@ -132,24 +135,12 @@ static const game_legend_t GAME_LEGENDS[] = {
         "Держи такт",
         "Цель: попасть в максимум ударов и не шуметь между ними.",
         "Как играть:\n"
-        "Вспыхивает случайная кнопка, это удар метронома."
-        "Жми ЕЁ, пока она горит."
-        "Половина времени между ударами, тишина."
-        "Нажал в тишине или не ту кнопку, фальстарт.\n"
-        "Каждые 4 удара темп быстрее. Выдержи все."
+        "Вспыхивает случайная кнопка, это удар метронома.\n"
+        "Жми ЕЁ, пока длится окно удара.\n"
+        "Между ударами — тишина. Нажатие — фальстарт.\n"
+        "Каждые 4 удара темп быстрее, окно не меньше 100 мс."
     },
 };
-
-// Прототипы локальных функций (реализация ниже)
-static lv_obj_t *legend_find_label(lv_obj_t *root, const char *want);
-static void legend_timer_cb(lv_timer_t *t);
-
-// Текст прошлой показанной легенды (по нему находим лейбл без имён из EEZ)
-static char s_last_shown[768] = "Legend_of_game";
-// Отложенный показ: экран + готовый текст
-static lv_obj_t *s_pending_scr = NULL;
-static char s_pending_text[768];
-static lv_timer_t *s_pending_timer = NULL;
 
 const game_legend_t *legend_for_game(int game_state_id) {
     if ((game_state_id < 2) || (game_state_id > 13)) {
@@ -170,49 +161,48 @@ void legend_describe(int game_id, int level, const game_settings_t *gs, char *bu
     if (gs == NULL) {
         line[0] = '\0';
     } else if (game_id == GAME_STATE_NEIGHBOR_QUENCH) {
-        snprintf(line, sizeof(line), "Уровень %d: раундов %u, на пару, 2 с.",
-                 level, (unsigned)gs->rounds);
+        snprintf(line, sizeof(line), "Уровень %d: раундов %u, ответ %lu мс.",
+                 level, (unsigned)gs->rounds, (unsigned long)gs->reaction_ms);
     } else if (game_id == GAME_STATE_FLASH) {
-        snprintf(line, sizeof(line), "Уровень %d: мишеней %u, зевок 5 с, конец.",
-                 level, (unsigned)gs->rounds);
+        snprintf(line, sizeof(line), "Уровень %d: мишеней %u, ответ %lu мс.",
+                 level, (unsigned)gs->rounds, (unsigned long)gs->reaction_ms);
     } else if (game_id == GAME_STATE_SIMON) {
         snprintf(line, sizeof(line), "Уровень %d: цепочка до %u, на ввод, 10 с.",
                  level, (unsigned)gs->rounds);
     } else if (game_id == GAME_STATE_WHACK_MOLE) {
-        snprintf(line, sizeof(line), "Уровень %d: время %lu с, бей быстрее!",
-                 level, (unsigned long)gs->game_duriation_sec);
+        snprintf(line, sizeof(line), "Уровень %d: время %lu с, на крота %lu мс.",
+                 level, (unsigned long)gs->game_duriation_sec, (unsigned long)gs->reaction_ms);
     } else if (game_id == GAME_STATE_CANDLE_SHOOT) {
-        double secs = (double)gs->difficulty_level1 / 1000.0;
-        snprintf(line, sizeof(line), "Уровень %d: время %lu с, свеча гаснет за %.1f с.",
-                 level, (unsigned long)gs->game_duriation_sec, secs);
+        snprintf(line, sizeof(line), "Уровень %d: время %lu с, свеча гаснет за %lu мс.",
+                 level, (unsigned long)gs->game_duriation_sec, (unsigned long)gs->difficulty_level1);
     } else if (game_id == GAME_STATE_SECRET_CODE) {
         snprintf(line, sizeof(line), "Уровень %d: код из %lu, время %lu с.",
                  level, (unsigned long)gs->difficulty_level1,
                  (unsigned long)gs->game_duriation_sec);
     } else if (game_id == GAME_STATE_MIRROR) {
-        snprintf(line, sizeof(line), "Уровень %d: раундов %u, ответ за %lu с.",
+        snprintf(line, sizeof(line), "Уровень %d: раундов %u, ответ за %lu мс.",
                  level, (unsigned)gs->rounds, (unsigned long)gs->difficulty_level1);
     } else if (game_id == GAME_STATE_TRAFFIC_LIGHT) {
-        double secs = (double)gs->difficulty_level1 / 1000.0;
-        snprintf(line, sizeof(line), "Уровень %d: цепочек %u, реакция %.1f с.",
-                 level, (unsigned)gs->rounds, secs);
+        snprintf(line, sizeof(line), "Уровень %d: цепочек %u, реакция %lu мс.",
+                 level, (unsigned)gs->rounds, (unsigned long)gs->difficulty_level1);
     } else if (game_id == GAME_STATE_ELECTRIC_CIRCUIT) {
         snprintf(line, sizeof(line), "Уровень %d: точек в узоре %lu, время %lu с.",
                  level, (unsigned long)gs->difficulty_level1,
                  (unsigned long)gs->game_duriation_sec);
     } else if (game_id == GAME_STATE_WAVE_CHASE) {
-        snprintf(line, sizeof(line), "Уровень %d: заездов %u, ширина волны %lu.",
-                 level, (unsigned)gs->rounds, (unsigned long)gs->difficulty_level2);
+        snprintf(line, sizeof(line), "Уровень %d: заездов %u, волна %lu мс, ширина %lu.",
+                 level, (unsigned)gs->rounds, (unsigned long)gs->reaction_ms,
+                 (unsigned long)gs->difficulty_level2);
     } else if (game_id == GAME_STATE_PILOT_NAVIGATOR) {
         snprintf(line, sizeof(line), "Уровень %d: этапов %u, пилот %lu мс / штурман %lu мс.",
                  level, (unsigned)gs->rounds,
                  (unsigned long)gs->difficulty_level1,
                  (unsigned long)gs->difficulty_level2);
     } else if ((game_id == 13) || (game_id == (int)GAME_STATE_RHYTHM)) {
-        snprintf(line, sizeof(line), "Уровень %d: ударов %u, темп %lu-%lu мс.",
+        snprintf(line, sizeof(line), "Уровень %d: ударов %u, окно %lu–%lu мс.",
                  level, (unsigned)gs->rounds,
-                 (unsigned long)gs->difficulty_level1,
-                 (unsigned long)gs->difficulty_level2);
+                 (unsigned long)(gs->difficulty_level1 / 2),
+                 (unsigned long)(gs->difficulty_level2 / 2));
     } else {
         line[0] = '\0';
     }
@@ -225,58 +215,12 @@ void legend_describe(int game_id, int level, const game_settings_t *gs, char *bu
     }
 }
 
-// Ищем лейбл легенды без имён из EEZ: тот, чей текст совпадает с заданным.
-static lv_obj_t *legend_find_label(lv_obj_t *root, const char *want) {
-    if ((root == NULL) || (want == NULL)) {
-        return NULL;
-    }
-    if (lv_obj_check_type(root, &lv_label_class)) {
-        const char *t = lv_label_get_text(root);
-        if ((t != NULL) && (strcmp(t, want) == 0)) {
-            return root;
-        }
-        return NULL;
-    }
-    uint32_t cc = lv_obj_get_child_count(root);
-    for (uint32_t i = 0; i < cc; i++) {
-        lv_obj_t *found = legend_find_label(lv_obj_get_child(root, i), want);
-        if (found != NULL) {
-            return found;
-        }
-    }
-    return NULL;
-}
-
-static void legend_timer_cb(lv_timer_t *t) {
-    (void)t;
-    s_pending_timer = NULL;
-    if (s_pending_scr == NULL || !lv_obj_is_valid(s_pending_scr)) {
-        s_pending_scr = NULL;
-        return;
-    }
-    lv_obj_t *lab = legend_find_label(s_pending_scr, s_last_shown);
-    if (lab == NULL) {
-        lab = legend_find_label(s_pending_scr, "Legend_of_game");
-    }
-    if (lab != NULL) {
-        lv_label_set_text(lab, s_pending_text);
-        strncpy(s_last_shown, s_pending_text, sizeof(s_last_shown) - 1);
-        s_last_shown[sizeof(s_last_shown) - 1] = '\0';
-    }
-    s_pending_scr = NULL;
-}
-
 void ui_show_legend(lv_obj_t *scr, int game_id, int level, const game_settings_t *settings) {
-    legend_describe(game_id, level, settings, s_pending_text, sizeof(s_pending_text));
-    // Главный путь — EEZ-переменная; поиск лейбла остаётся резервным.
-    set_var_legend_of_game(s_pending_text);
-    s_pending_scr = scr;
-    if (s_pending_timer != NULL) {
-        lv_timer_delete(s_pending_timer);
-        s_pending_timer = NULL;
-    }
-    s_pending_timer = lv_timer_create(legend_timer_cb, 300, NULL);
-    if (s_pending_timer != NULL) {
-        lv_timer_set_repeat_count(s_pending_timer, 1);
+    char text[768];
+    legend_describe(game_id, level, settings, text, sizeof(text));
+    set_var_legend_of_game(text);
+    // В текущем screens.c это статический лейбл, а не EEZ-переменная.
+    if (scr == objects.game && objects.obj35 != NULL && lv_obj_is_valid(objects.obj35)) {
+        lv_label_set_text(objects.obj35, text);
     }
 }

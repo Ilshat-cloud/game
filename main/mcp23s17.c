@@ -30,6 +30,9 @@ static unsigned s_read_errors = 0;
  // дребезг давят конденсаторы на кнопках, нужен максимум скорости)
 static uint16_t s_last_ok = 0;
 
+static esp_err_t mcp_write_reg(spi_device_handle_t dev, uint8_t reg, uint8_t val);
+static esp_err_t mcp_read_regs(spi_device_handle_t dev, uint8_t reg, uint8_t *out, int n);
+
 // Запись одного регистра
 static esp_err_t mcp_write_reg(spi_device_handle_t dev, uint8_t reg, uint8_t val) {
     spi_transaction_t t = { 0 };
