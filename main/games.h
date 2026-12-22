@@ -5,8 +5,8 @@
 #include <stdbool.h>
 
 #define GAME_OVER_TIMEOUT_MS 3000 // Время ожидания перед возвратом в меню после окончания игры
-#define GAME_REACTION_SLOW_MS 600u
-#define GAME_REACTION_FAST_MS 100u
+#define GAME_REACTION_SLOW_MS 1000u
+#define GAME_REACTION_FAST_MS 180u
 #define GAME_BUTTON_POLL_MS 10u
 // Перечисление всех игровых режимов
 typedef enum {

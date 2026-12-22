@@ -10,6 +10,7 @@
 #include "celebrate.h"
 #include "legends.h"
 #include "ui_mailbox.h"
+#include "ui_actions_ext.h"
 
 static game_settings_t game_settings;
 static uint32_t s_ui_session = 0;
@@ -24,7 +25,6 @@ char result_score[96] = { 0 }; // буфер переменной result_score �
 // Прототипы локальных функций (реализация ниже)
 static void apply_settings_from_level(int gid, int level);
 static void ui_levels_refresh(int gid);
-static void ui_refresh_points_all(void); // очки: var + прямые записи
 // Блокировка Старт/Стоп + экран Result (game over)
 static void ui_update_game_buttons(bool running);
 static void ensure_game_ui_timer(void);
@@ -134,8 +134,8 @@ void action_game_start(lv_event_t * e){
             break;
     }
     // Полная легенда показывается при выборе уровня (ui_show_legend).
+    ui_levels_refresh(game_id); // Звёзды и замки до показа экрана.
     lv_scr_load(objects.levels);
-    ui_levels_refresh(game_id);
     levels_after_refresh(game_id);
 
 }
@@ -203,7 +203,7 @@ static void apply_settings_from_level(int gid, int level) {
             break;
         case GAME_STATE_RHYTHM:
             // Удар и пауза равны: время на ответ начинается с reaction_ms.
-            // После каждого четвёртого удара темп ускоряется до 100 мс на ответ.
+            // После каждого четвёртого удара темп ускоряется до 180 мс на ответ.
             game_settings.difficulty_level1 = 2U * game_settings.reaction_ms;
             game_settings.difficulty_level2 = 2U * GAME_REACTION_FAST_MS;
             break;
@@ -334,8 +334,8 @@ void action_continue_to_levels(lv_event_t * e) {
     game_request_stop();
     score_result_clear();
     ui_update_game_buttons(false);
+    ui_levels_refresh(game_id); // Звёзды и замки до показа экрана.
     lv_scr_load(objects.levels);
-    ui_levels_refresh(game_id);
     levels_after_refresh(game_id);
     ui_refresh_points_all();
     ensure_game_ui_timer();
@@ -381,7 +381,7 @@ void action_stop_current_game(lv_event_t * e) {
 // 1) var points_text (если лейблы привязаны в EEZ — подхватит тик);
 // 2) прямые записи в именованные лейблы (ГЛАВНЫЙ путь, от привязок не зависит).
 // Поиск по подстроке "очков" удален навсегда: он затирал легенду и не находил пустые лейблы.
-static void ui_refresh_points_all(void) {
+void ui_refresh_points_all(void) {
     char pbuf[32];
     snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)score_total_points());
     set_var_points_text(pbuf);

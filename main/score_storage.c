@@ -217,7 +217,8 @@ static uint32_t score_reaction_quality(uint32_t avg_ms) {
     if (avg_ms >= GAME_REACTION_SLOW_MS) {
         return 1;
     }
-    return 1u + ((GAME_REACTION_SLOW_MS - avg_ms) * 99u + 250u) /
+    return 1u + ((GAME_REACTION_SLOW_MS - avg_ms) * 99u +
+                 (GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS) / 2u) /
                 (GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS);
 }
 void score_session_avgms(uint32_t avg_ms) {

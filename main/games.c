@@ -11,6 +11,7 @@
 #include <stddef.h>
 
 #define ONBOARD_LED_PIN 0  // Твой пин IO0
+#define GAME_START_DELAY_MS 2000u // Все LED горят перед запуском игры
 
 static const char *TAG = "games_engine";
 // Общая заявка UI -> игровая задача. К SPI и физическим LED обращается
@@ -48,6 +49,7 @@ static bool game_running_session(game_state_t expected);
 static void game_complete_if_current(void);
 static void game_wait_ms(uint32_t ms);
 static void game_delay_until(TickType_t *last, TickType_t period);
+static bool game_prepare_start(game_state_t game);
 
 uint32_t game_request_start(game_state_t game, int level, const game_settings_t *settings) {
     uint32_t session = 0;
@@ -145,6 +147,25 @@ static void game_delay_until(TickType_t *last, TickType_t period) {
         *last = now;
     }
     vTaskDelayUntil(last, period);
+}
+
+static bool game_prepare_start(game_state_t game) {
+    if (!game_running_session(game)) {
+        return false;
+    }
+    write_arcade_leds(MCP_BTN_MASK_ALL);
+    int64_t deadline_us = esp_timer_get_time() + (int64_t)GAME_START_DELAY_MS * 1000;
+    TickType_t last_wake_time = xTaskGetTickCount();
+    TickType_t frequency = pdMS_TO_TICKS(GAME_BUTTON_POLL_MS);
+    while (game_running_session(game)) {
+        read_arcade_buttons();
+        if (!game_running_session(game) || esp_timer_get_time() >= deadline_us) {
+            break;
+        }
+        game_delay_until(&last_wake_time, frequency);
+    }
+    write_arcade_leds(0);
+    return game_running_session(game);
 }
 
 static led_strip_handle_t onboard_led_init(void) {
@@ -1483,7 +1504,7 @@ static uint16_t wave_mask_at(int8_t index, int8_t direction, uint8_t width) {
 }
 
 // Игра 11: волна от одного края до другого и обратно.
-// Время шага задаётся в мс и не может стать меньше 100 мс.
+// Время шага задаётся в мс и не может стать меньше 180 мс.
 static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ms,
                                 uint32_t speed_step_ms, uint8_t width) {
     if (width < 1) {
@@ -1672,7 +1693,7 @@ static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms,
 
 
 // Игра 13: длительность окна удара задаётся уровнем, затем ускоряется.
-// Пауза равна длительности окна; быстрее 100 мс окно не становится.
+// Пауза равна длительности окна; быстрее 180 мс окно не становится.
 static void run_rhythm_game(uint8_t beats, uint32_t start_interval_ms,
                             uint32_t min_interval_ms, uint32_t frequency_ms) {
     TickType_t last_wake_time = xTaskGetTickCount();
@@ -1783,6 +1804,11 @@ void games_task(void *pvParameters) {
             continue;
         }
         if (!game_session_is_current(s_running_session)) {
+            continue;
+        }
+        // Подготовка относится к сессии, но не к таймерам и счёту игры.
+        // Она общая для кнопок «Старт» и «Ещё раз» и прерывается «Стопом».
+        if (!game_prepare_start(game)) {
             continue;
         }
         score_session_begin(game, level, s_running_session);

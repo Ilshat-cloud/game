@@ -6,6 +6,7 @@
 #include "score_storage.h"
 #include "mcp23s17.h"
 #include "ui_mailbox.h"
+#include "ui_actions_ext.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -29,6 +30,7 @@ void app_main(void)
         return;
     }
     ui_init();
+    ui_refresh_points_all(); // NVS уже загружен; все обращения к LVGL под блокировкой BSP.
     ui_mb_init();
     bsp_display_unlock();
 
