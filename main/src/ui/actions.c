@@ -152,7 +152,7 @@ void action_back_to_main_window(lv_event_t * e){
 }
 
 
-// Настройка сложности из УРОВНЯ. Формулы — твои, из слайдерной версии.
+// Настройка сложности из УРОВНЯ. 
 static void apply_settings_from_level(int gid, int level) {
     if (level < 1) {
         level = 1;
@@ -180,6 +180,7 @@ static void apply_settings_from_level(int gid, int level) {
     }
     switch (gid) {
         case GAME_STATE_CANDLE_SHOOT:
+            game_settings.rounds=11;
             game_settings.difficulty_level1 = game_settings.reaction_ms;
             break;
         case GAME_STATE_SECRET_CODE:
