@@ -1780,7 +1780,7 @@ void games_task(void *pvParameters) {
     ESP_LOGI(TAG, "Games task started on Core %d", xPortGetCoreID());
     led_strip_handle_t led_strip =onboard_led_init();
 
-    led_strip_set_pixel(led_strip, 0, 123, 123, 123);
+    led_strip_set_pixel(led_strip, 0, 0, 0, 0);
     led_strip_refresh(led_strip);
 
     while (1) {
@@ -1797,7 +1797,7 @@ void games_task(void *pvParameters) {
         portEXIT_CRITICAL(&s_game_lock);
 
         if (game == GAME_STATE_MENU) {
-            UpdateLed(led_strip);
+            //UpdateLed(led_strip);
             read_arcade_buttons(); // Кружки отражают кнопки и в режиме ожидания.
             write_arcade_leds(idle_leds);
             vTaskDelay(pdMS_TO_TICKS(10) ? pdMS_TO_TICKS(10) : 1);
