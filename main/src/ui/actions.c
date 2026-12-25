@@ -152,7 +152,7 @@ void action_back_to_main_window(lv_event_t * e){
 }
 
 
-// Настройка сложности из УРОВНЯ. 
+// Настройка сложности из УРОВНЯ: все параметры каждой игры задаются явно и независимо.
 static void apply_settings_from_level(int gid, int level) {
     if (level < 1) {
         level = 1;
@@ -160,6 +160,9 @@ static void apply_settings_from_level(int gid, int level) {
     if (level > 10) {
         level = 10; // 10 = секретный
     }
+    uint32_t reaction_level = level > 9 ? 8u : (uint32_t)(level - 1);
+    uint32_t default_reaction_ms = GAME_REACTION_SLOW_MS -
+        ((GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS) * reaction_level) / 8u;
     int32_t rounds_val   = 5 + level;
     int32_t duration_val = (level * 100) / 9;
     if (rounds_val < 1) {
@@ -168,49 +171,135 @@ static void apply_settings_from_level(int gid, int level) {
     if (duration_val < 1) {
         duration_val = 1;
     }
-    game_settings.rounds = (rounds_val > 255) ? 255 : (uint8_t)rounds_val;
-    game_settings.frequency_ms = GAME_BUTTON_POLL_MS; // опрос быстрее окна ответа
-    uint32_t reaction_level = level > 9 ? 8u : (uint32_t)(level - 1);
-    game_settings.reaction_ms = GAME_REACTION_SLOW_MS -
-        ((GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS) * reaction_level) / 8u;
-    game_settings.game_duriation_sec = ((uint32_t)duration_val * 120U) / 100U;
+    uint8_t default_rounds = (rounds_val > 255) ? 255 : (uint8_t)rounds_val;
+    uint32_t default_duration_sec = ((uint32_t)duration_val * 120U) / 100U;
     uint32_t dd = (uint32_t)(((level - 1) * 100) / 8);
     if (dd > 100) {
         dd = 100;
     }
+
     switch (gid) {
-        case GAME_STATE_CANDLE_SHOOT:
-            game_settings.rounds=11;
-            game_settings.difficulty_level1 = game_settings.reaction_ms;
+        case GAME_STATE_NEIGHBOR_QUENCH:
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = dd;
+            game_settings.difficulty_level2 = dd;
             break;
+
+        case GAME_STATE_FLASH:
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = dd;
+            game_settings.difficulty_level2 = dd;
+            break;
+
+        case GAME_STATE_SIMON:
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = dd;
+            game_settings.difficulty_level2 = dd;
+            break;
+
+        case GAME_STATE_WHACK_MOLE:
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = dd;
+            game_settings.difficulty_level2 = dd;
+            break;
+
+        case GAME_STATE_CANDLE_SHOOT:
+            // Время тления свечи: от 2000 мс (уровень 1) до 400 мс (уровни 9-10).
+            game_settings.rounds = 11;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = 2000U - ((2000U - 400U) * reaction_level) / 8U;
+            game_settings.difficulty_level2 = 0;
+            break;
+
         case GAME_STATE_SECRET_CODE:
-            game_settings.game_duriation_sec=80; 
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = 80;
             game_settings.difficulty_level1 = 2U + (dd * 3U) / 100U;
             game_settings.difficulty_level2 = 8U - (dd * 6U) / 100U;
             break;
-        case GAME_STATE_TRAFFIC_LIGHT:
+
         case GAME_STATE_MIRROR:
-            game_settings.difficulty_level1 = game_settings.reaction_ms;
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = default_reaction_ms;
+            game_settings.difficulty_level2 = 0;
             break;
+
+        case GAME_STATE_TRAFFIC_LIGHT:
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = default_reaction_ms;
+            game_settings.difficulty_level2 = 0;
+            break;
+
         case GAME_STATE_ELECTRIC_CIRCUIT:
-            game_settings.game_duriation_sec=80; 
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = 80;
             game_settings.difficulty_level1 = 3U + (dd * 4U) / 100U;
+            game_settings.difficulty_level2 = 0;
             break;
+
         case GAME_STATE_WAVE_CHASE:
-            game_settings.difficulty_level1 = 1U + (dd * 5U) / 100U;
+            // diff1: начальная скорость шага (500 мс на 1 уровне -> 30 мс на 9-10);
+            // внутри уровня волна ускоряется от diff1 до 30 мс к последнему заезду.
+            // diff2: ширина волны (3..1).
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = 500U - ((500U - 30U) * reaction_level) / 8U;
             game_settings.difficulty_level2 = 3U - (dd * 2U) / 100U;
             break;
+
         case GAME_STATE_PILOT_NAVIGATOR:
-            game_settings.difficulty_level1 = game_settings.reaction_ms;
-            game_settings.difficulty_level2 = game_settings.reaction_ms;
+            // Пилот: 5000 мс (уровень 1) -> 1000 мс (уровни 9-10).
+            // Штурман: в 5 раз чаще (1000 мс -> 200 мс).
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = 5000U - ((5000U - 1000U) * reaction_level) / 8U;
+            game_settings.difficulty_level2 = game_settings.difficulty_level1 / 5U;
             break;
+
         case GAME_STATE_RHYTHM:
-            // Удар и пауза равны: время на ответ начинается с reaction_ms.
+            // Удар и пауза равны: время на ответ начинается с default_reaction_ms.
             // После каждого четвёртого удара темп ускоряется до 180 мс на ответ.
-            game_settings.difficulty_level1 = 2U * game_settings.reaction_ms;
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.difficulty_level1 = 2U * default_reaction_ms;
             game_settings.difficulty_level2 = 2U * GAME_REACTION_FAST_MS;
             break;
+
         default:
+            game_settings.rounds = default_rounds;
+            game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
+            game_settings.reaction_ms = default_reaction_ms;
+            game_settings.game_duriation_sec = default_duration_sec;
             game_settings.difficulty_level1 = dd;
             game_settings.difficulty_level2 = dd;
             break;

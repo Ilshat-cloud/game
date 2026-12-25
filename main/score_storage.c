@@ -158,7 +158,7 @@ static void score_add_result_locked(int game, int level, int stars, uint32_t poi
         if (stars > g_score.stars[gi][level - 1]) {
             g_score.stars[gi][level - 1] = (uint8_t)stars;
         }
-        if (stars >= 2 && level == g_score.unlocked[gi] && g_score.unlocked[gi] < 10) {
+        if (stars >= 1 && level == g_score.unlocked[gi] && g_score.unlocked[gi] < 10) {
             g_score.unlocked[gi]++;
         }
     }
