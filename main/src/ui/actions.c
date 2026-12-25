@@ -184,6 +184,7 @@ static void apply_settings_from_level(int gid, int level) {
             game_settings.difficulty_level1 = game_settings.reaction_ms;
             break;
         case GAME_STATE_SECRET_CODE:
+            game_settings.game_duriation_sec=80; 
             game_settings.difficulty_level1 = 2U + (dd * 3U) / 100U;
             game_settings.difficulty_level2 = 8U - (dd * 6U) / 100U;
             break;
@@ -192,6 +193,7 @@ static void apply_settings_from_level(int gid, int level) {
             game_settings.difficulty_level1 = game_settings.reaction_ms;
             break;
         case GAME_STATE_ELECTRIC_CIRCUIT:
+            game_settings.game_duriation_sec=80; 
             game_settings.difficulty_level1 = 3U + (dd * 4U) / 100U;
             break;
         case GAME_STATE_WAVE_CHASE:
