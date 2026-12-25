@@ -430,10 +430,19 @@ static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms) {
     int step_display_index = 0;
     
     // Таймаут 10 секунд на ввод игрока (переведенный в тики)
-    const uint32_t input_timeout_ticks = 10000 / frequency_ms;
+    const uint32_t safe_freq_ms = frequency_ms > 0 ? frequency_ms : 1;
+    const int led_on_ticks = (int)((1000u + safe_freq_ms - 1u) / safe_freq_ms);
+    const int step_ticks = (int)((1500u + safe_freq_ms - 1u) / safe_freq_ms);
+    const uint32_t input_timeout_ticks = 10000u / safe_freq_ms;
     uint32_t input_idle_ticks = 0;
 
     bool last_button_state_pressed = false;
+
+    // Небольшая пауза после стартовой засветки game_prepare_start (2 с),
+    // чтобы первый шаг последовательности сразу был различим.
+    write_arcade_leds(0x0000);
+    game_wait_ms(300);
+    last_wake_time = xTaskGetTickCount();
 
     while (game_running_session(GAME_STATE_SIMON)) {
         uint16_t pressed_buttons = read_arcade_buttons();
@@ -468,19 +477,25 @@ static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms) {
                     int led_to_light = sequence[start_index + step_display_index];
                     write_arcade_leds(1 << led_to_light);
                 } 
-                else if (tick_counter == (int)(1000 / frequency_ms)) {
+                else if (tick_counter == led_on_ticks) {
                     // Гасим светодиоды между шагами
                     write_arcade_leds(0x0000);
                 } 
-                else if (tick_counter == (int)(1500 / frequency_ms)) {
+                else if (tick_counter >= step_ticks) {
                     tick_counter = 0;
                     step_display_index++;
                     
                     if (step_display_index >= effective_steps) {
-                        // Показ завершен, переходим к вводу игрока
+                        // Показ завершен: один раз моргаем всем табло как сигнал к вводу
+                        write_arcade_leds(0x03FF);
+                        game_wait_ms(250);
+                        write_arcade_leds(0x0000);
+                        game_wait_ms(200);
+                        last_wake_time = xTaskGetTickCount();
+
                         input_index = 0;
                         input_idle_ticks = 0;
-                        last_button_state_pressed = (pressed_buttons != 0);
+                        last_button_state_pressed = (read_arcade_buttons() != 0);
                         s_state = SIMON_WAIT_INPUT;
                         ESP_LOGI(TAG, "Your turn! Enter sequence (%d steps).", effective_steps);
                     }
@@ -528,7 +543,11 @@ static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms) {
                             game_wait_ms(300);
                             last_wake_time = xTaskGetTickCount(); // Пауза успеха
                             write_arcade_leds(0x0000);
-                            s_state = SIMON_NEXT_LEVEL;
+                            if (current_level >= max_levels) {
+                                s_state = SIMON_GAME_OVER;
+                            } else {
+                                s_state = SIMON_NEXT_LEVEL;
+                            }
                         }
                     } else {
                         // Ошибка в последовательности!
@@ -544,8 +563,12 @@ static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms) {
                 break;
 
             case SIMON_NEXT_LEVEL:
-                game_wait_ms(500);
-                last_wake_time = xTaskGetTickCount(); // Пауза перед следующим раундом
+                // Между последовательностями всё табло горит, затем короткая пауза перед показом новой
+                write_arcade_leds(0x03FF);
+                game_wait_ms(1000);
+                write_arcade_leds(0x0000);
+                game_wait_ms(300);
+                last_wake_time = xTaskGetTickCount();
                 s_state = SIMON_ADD_STEP;
                 break;
 
@@ -553,9 +576,21 @@ static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms) {
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Reached Level: %u / %u", current_level, max_levels);
                 score_session_hits((uint32_t)completed_levels, (uint32_t)max_levels);
-                
-                write_arcade_leds(0x03FF); // Мигаем всем для индикации проигрыша
-                game_wait_ms(GAME_OVER_TIMEOUT_MS);
+
+                if (completed_levels >= max_levels) {
+                    // Победа: всё табло ровно горит
+                    write_arcade_leds(0x03FF);
+                    game_wait_ms(GAME_OVER_TIMEOUT_MS);
+                } else {
+                    // Проигрыш: всё табло мигает 3 раза
+                    for (int b = 0; b < 3 && game_running_session(GAME_STATE_SIMON); b++) {
+                        write_arcade_leds(0x03FF);
+                        game_wait_ms(250);
+                        write_arcade_leds(0x0000);
+                        game_wait_ms(250);
+                    }
+                    game_wait_ms(500);
+                }
                 last_wake_time = xTaskGetTickCount();
                 
                 write_arcade_leds(0x0000);
