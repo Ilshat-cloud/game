@@ -20,6 +20,7 @@ static int s_level = 1; // выбранный уровень 1..10 (10 = сек�
 char legend_of_game[768] = { 0 };
 char metrics[100] = { 0 };
 char points_text[64] = { 0 }; // буфер переменной points_text из EEZ (чипы очков)
+char status_text[96] = { 0 }; // буфер переменной status_text из EEZ (статус игрока)
 char result_note[96] = { 0 };  // буфер переменной result_note из EEZ (metrics_ms на экране result)
 char result_score[96] = { 0 }; // буфер переменной result_score из EEZ (metrics_points на экране result)
 // Прототипы локальных функций (реализация ниже)
@@ -50,6 +51,19 @@ const char *get_var_points_text() {
 void set_var_points_text(const char *value) {
     strncpy(points_text, value, sizeof(points_text) / sizeof(char));
     points_text[sizeof(points_text) / sizeof(char) - 1] = '\0';
+}
+
+const char *get_var_status_text(void) {
+    return status_text;
+}
+
+void set_var_status_text(const char *value) {
+    if (value == NULL) {
+        status_text[0] = '\0';
+        return;
+    }
+    strncpy(status_text, value, sizeof(status_text) - 1);
+    status_text[sizeof(status_text) - 1] = '\0';
 }
 
 void set_var_legend_of_game(const char *value) {
@@ -161,9 +175,9 @@ static void apply_settings_from_level(int gid, int level) {
     if (level > 10) {
         level = 10; // 10 = секретный
     }
-    uint32_t reaction_level = level > 9 ? 8u : (uint32_t)(level - 1);
+    uint32_t level_step = (uint32_t)(level - 1); // 0..9 для уровней 1..10
     uint32_t default_reaction_ms = GAME_REACTION_SLOW_MS -
-        ((GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS) * reaction_level) / 8u;
+        ((GAME_REACTION_SLOW_MS - GAME_REACTION_FAST_MS) * level_step) / 9u;
     int32_t rounds_val   = 5 + level;
     int32_t duration_val = (level * 100) / 9;
     if (rounds_val < 1) {
@@ -174,7 +188,7 @@ static void apply_settings_from_level(int gid, int level) {
     }
     uint8_t default_rounds = (rounds_val > 255) ? 255 : (uint8_t)rounds_val;
     uint32_t default_duration_sec = ((uint32_t)duration_val * 120U) / 100U;
-    uint32_t dd = (uint32_t)(((level - 1) * 100) / 8);
+    uint32_t dd = (level_step * 100U) / 9U;
     if (dd > 100) {
         dd = 100;
     }
@@ -190,7 +204,8 @@ static void apply_settings_from_level(int gid, int level) {
             break;
 
         case GAME_STATE_FLASH:
-            game_settings.rounds = default_rounds;
+            // Фиксированное число вспышек на уровень (30), меняется только окно реакции.
+            game_settings.rounds = 30;
             game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
             game_settings.reaction_ms = default_reaction_ms;
             game_settings.game_duriation_sec = default_duration_sec;
@@ -217,12 +232,12 @@ static void apply_settings_from_level(int gid, int level) {
             break;
 
         case GAME_STATE_CANDLE_SHOOT:
-            // Время тления свечи: от 2000 мс (уровень 1) до 400 мс (уровни 9-10).
+            // Время тления свечи: от 2000 мс (уровень 1) до 400 мс (уровень 10).
             game_settings.rounds = 11;
             game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
             game_settings.reaction_ms = default_reaction_ms;
             game_settings.game_duriation_sec = 30;
-            game_settings.difficulty_level1 = 2000U - ((2000U - 400U) * reaction_level) / 8U;
+            game_settings.difficulty_level1 = 2000U - ((2000U - 400U) * level_step) / 9U;
             game_settings.difficulty_level2 = 0;
             break;
 
@@ -263,31 +278,31 @@ static void apply_settings_from_level(int gid, int level) {
             break;
 
         case GAME_STATE_WAVE_CHASE:
-            // diff1: начальная скорость шага (500 мс на 1 уровне -> 30 мс на 9-10);
-            // внутри уровня волна ускоряется от diff1 до 30 мс к последнему заезду.
+            // diff1: начальная скорость шага (500 мс на 1 уровне -> 30 мс на 10);
+            // внутри уровня волна ускоряется от diff1 до 30 мс к 20-му раунду.
             // diff2: ширина волны (3..1).
-            game_settings.rounds = default_rounds;
+            game_settings.rounds = 20;
             game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
             game_settings.reaction_ms = default_reaction_ms;
             game_settings.game_duriation_sec = default_duration_sec;
-            game_settings.difficulty_level1 = 500U - ((500U - 30U) * reaction_level) / 8U;
+            game_settings.difficulty_level1 = 500U - ((500U - 30U) * level_step) / 9U;
             game_settings.difficulty_level2 = 3U - (dd * 2U) / 100U;
             break;
 
         case GAME_STATE_PILOT_NAVIGATOR:
-            // Пилот: 5000 мс (уровень 1) -> 1000 мс (уровни 9-10).
+            // Пилот: 5000 мс (уровень 1) -> 1000 мс (уровень 10).
             // Штурман: в 5 раз чаще (1000 мс -> 200 мс).
             game_settings.rounds = default_rounds;
             game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
             game_settings.reaction_ms = default_reaction_ms;
             game_settings.game_duriation_sec = default_duration_sec;
-            game_settings.difficulty_level1 = 5000U - ((5000U - 1000U) * reaction_level) / 8U;
+            game_settings.difficulty_level1 = 5000U - ((5000U - 1000U) * level_step) / 9U;
             game_settings.difficulty_level2 = game_settings.difficulty_level1 / 5U;
             break;
 
         case GAME_STATE_RHYTHM:
             // Удар и пауза равны: время на ответ начинается с default_reaction_ms.
-            // После каждого четвёртого удара темп ускоряется до 180 мс на ответ.
+            // После каждого четвёртого удара темп ускоряется до 250 мс на ответ.
             game_settings.rounds = default_rounds;
             game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
             game_settings.reaction_ms = default_reaction_ms;
@@ -477,8 +492,9 @@ void action_stop_current_game(lv_event_t * e) {
 // 2) прямые записи в именованные лейблы (ГЛАВНЫЙ путь, от привязок не зависит).
 // Поиск по подстроке "очков" удален навсегда: он затирал легенду и не находил пустые лейблы.
 void ui_refresh_points_all(void) {
+    uint32_t total = score_total_points();
     char pbuf[32];
-    snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)score_total_points());
+    snprintf(pbuf, sizeof(pbuf), "%lu очков", (unsigned long)total);
     set_var_points_text(pbuf);
     if (objects.pts_main != NULL) {
         lv_label_set_text(objects.pts_main, pbuf);
@@ -491,6 +507,20 @@ void ui_refresh_points_all(void) {
     }
     if (objects.pts_result != NULL) {
         lv_label_set_text(objects.pts_result, pbuf);
+    }
+
+    const status_def_t *st = score_current_status(total);
+    if (st != NULL) {
+        char sbuf[96];
+        if (st->emoji != NULL && st->emoji[0] != '\0') {
+            snprintf(sbuf, sizeof(sbuf), "%s %s", st->emoji, st->name);
+        } else {
+            snprintf(sbuf, sizeof(sbuf), "%s", st->name);
+        }
+        set_var_status_text(sbuf);
+        if (objects.status_word != NULL) {
+            lv_label_set_text(objects.status_word, sbuf);
+        }
     }
 }
 
@@ -530,8 +560,20 @@ static void ui_show_game_result(const score_last_result_t *r) {
     char score[96];
     switch (r->kind) {
         case SCORE_RES_AVGMS:
-            // Вспышка: показываем среднее время реакции
-            snprintf(note, sizeof(note), "Уровень %d: среднее %lu мс", r->level, (unsigned long)r->avg_ms);
+            // Вспышка: всегда показываем среднее время реакции по попаданиям (пропуски не учитываем)
+            if (r->total > 0) {
+                if (r->got > 0) {
+                    snprintf(note, sizeof(note), "Уровень %d: %lu/%lu, среднее %lu мс",
+                             r->level, (unsigned long)r->got, (unsigned long)r->total,
+                             (unsigned long)r->avg_ms);
+                } else {
+                    snprintf(note, sizeof(note), "Уровень %d: 0/%lu, нет попаданий",
+                             r->level, (unsigned long)r->total);
+                }
+            } else {
+                snprintf(note, sizeof(note), "Уровень %d: среднее %lu мс",
+                         r->level, (unsigned long)r->avg_ms);
+            }
             break;
         case SCORE_RES_WIN:
             snprintf(note, sizeof(note), "Уровень %d: %s", r->level, r->win ? "победа!" : "не собрано");

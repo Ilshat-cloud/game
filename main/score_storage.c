@@ -230,7 +230,7 @@ void score_session_avgms(uint32_t avg_ms) {
 }
 void score_session_flash(uint32_t got, uint32_t total, uint32_t avg_ms) {
     xSemaphoreTake(s_mutex, portMAX_DELAY);
-    s_result.kind = (total && got >= total) ? SCORE_RES_AVGMS : SCORE_RES_HITS;
+    s_result.kind = SCORE_RES_AVGMS;
     s_result.got = got;
     s_result.total = total;
     s_result.avg_ms = avg_ms;

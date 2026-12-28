@@ -347,6 +347,7 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms, uint32_t react
     uint32_t total_game_ms = 0;
     int64_t target_start_us = 0;
     uint32_t hits_done = 0;
+    int last_idx = -1;
     uint16_t prev_buttons = read_arcade_buttons();
 
     while (game_running_session(GAME_STATE_FLASH)) {
@@ -355,7 +356,7 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms, uint32_t react
         prev_buttons = pressed_buttons;
 
         switch (f_state) {
-            case FLASH_SPAWN:
+            case FLASH_SPAWN: {
                 if (current_round >= rounds || lives <= 0) {
                     f_state = FLASH_GAME_OVER;
                     break;
@@ -363,9 +364,13 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms, uint32_t react
 
                 current_round++;
 
-                // Выбираем 1 случайный светодиод из 10 (биты 0..9)
-                int random_idx = esp_random() % 10;
-                current_target_mask = (1 << random_idx);
+                // Выбираем 1 случайный светодиод из 10 (биты 0..9), не равный предыдущему
+                int random_idx;
+                do {
+                    random_idx = (int)(esp_random() % 10);
+                } while (random_idx == last_idx);
+                last_idx = random_idx;
+                current_target_mask = (uint16_t)(1u << random_idx);
 
                 // Зажигаем только эту мишень и держим до нажатия или таймаута
                 write_arcade_leds(current_target_mask);
@@ -374,6 +379,7 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms, uint32_t react
                 ESP_LOGI(TAG, "Target spawned on LED index: %d (Round %u/%u, Lives: %d)",
                          random_idx, current_round, rounds, lives);
                 break;
+            }
 
             case FLASH_WAIT_HIT: {
                 int64_t elapsed_us = esp_timer_get_time() - target_start_us;
@@ -411,7 +417,7 @@ static void run_flash_game(uint8_t rounds, uint32_t frequency_ms, uint32_t react
             case FLASH_GAME_OVER: {
                 // Скорость и полнота прохождения учитываются одинаково при
                 // полном прохождении и при тайм-ауте.
-                uint32_t avg_ms = hits_done ? total_game_ms / hits_done : 0;
+                uint32_t avg_ms = hits_done ? (total_game_ms + hits_done / 2u) / hits_done : 0;
                 score_session_flash(hits_done, rounds, avg_ms);
                 ESP_LOGI(TAG, "Flash: %lu/%u, average %lu ms, lives left %d",
                          (unsigned long)hits_done, rounds, (unsigned long)avg_ms, lives);
@@ -639,6 +645,7 @@ static void run_whack_mole_game(uint32_t duration_seconds, uint32_t frequency_ms
     mole_state_t m_state = MOLE_SPAWN;
     
     uint16_t current_mole_mask = 0;
+    int last_mole_idx = -1;
     uint32_t score = 0;
     uint32_t completed_targets = 0;
     int64_t game_deadline_us = esp_timer_get_time() + (int64_t)duration_seconds * 1000000;
@@ -658,9 +665,13 @@ static void run_whack_mole_game(uint32_t duration_seconds, uint32_t frequency_ms
 
         switch (m_state) {
             case MOLE_SPAWN: {
-                // Выбираем нового случайного крота (0..9)
-                int mole_idx = esp_random() % 10;
-                current_mole_mask = (1 << mole_idx);
+                // Выбираем нового случайного крота (0..9), не равного предыдущему
+                int mole_idx;
+                do {
+                    mole_idx = (int)(esp_random() % 10);
+                } while (mole_idx == last_mole_idx);
+                last_mole_idx = mole_idx;
+                current_mole_mask = (uint16_t)(1u << mole_idx);
 
                 // Зажигаем светодиод-крота
                 write_arcade_leds(current_mole_mask);
@@ -915,7 +926,12 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
     } code_state_t;
 
     code_state_t c_state = CODE_GENERATE_NEW;
-    code_length = (code_length > 7) ? 7 : code_length;
+    if (code_length < 1) {
+        code_length = 1;
+    }
+    if (code_length > 7) {
+        code_length = 7;
+    }
     // Одна попытка должна содержать ровно столько кнопок, сколько в коде.
     max_inputs_per_round = code_length;
     uint32_t cracked_codes = 0;
@@ -1046,9 +1062,19 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                             }
                             ESP_LOGI(TAG, "Feedback: exact=%d (solid=0x%03X), misplaced=%d (blink=0x%03X)",
                                      exact_hits, feedback_led_mask, misplaced_hits, blinking_led_mask);
+                            // Короткая пауза-разделитель: показываем набранные кнопки,
+                            // гасим на 200 мс и затем на полные 2 с включаем подсказку.
+                            game_wait_ms(120);
+                            write_arcade_leds(0x0000);
+                            game_wait_ms(200);
+                            last_wake_time = xTaskGetTickCount();
+                            if (!game_running_session(GAME_STATE_SECRET_CODE)) {
+                                break;
+                            }
+                            now_us = esp_timer_get_time();
                             pwm_state = true;
-                            blink_toggle_us = now_us + 300000; // 300 мс — чётко видно и на LED, и на экране
-                            feedback_deadline_us = now_us + 2000000;
+                            blink_toggle_us = now_us + 150000; // 150 мс ON / 150 мс OFF — частое чёткое мигание
+                            feedback_deadline_us = now_us + 2000000; // полные 2 секунды показа подсказки
                             write_arcade_leds(feedback_led_mask | blinking_led_mask);
                             c_state = CODE_SHOW_FEEDBACK;
                         }
@@ -1061,7 +1087,10 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
 
             case CODE_SHOW_FEEDBACK: {
                 if (now_us >= blink_toggle_us) {
-                    blink_toggle_us = now_us + 300000;
+                    blink_toggle_us += 150000;
+                    if (blink_toggle_us <= now_us) {
+                        blink_toggle_us = now_us + 150000;
+                    }
                     pwm_state = !pwm_state;
                 }
 
@@ -1075,7 +1104,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                     // Сбрасываем попытку и даем ввести заново
                     input_count = 0;
                     for(int i=0; i<code_length; i++) player_input[i] = 255;
-                    last_button_state_pressed = (pressed_buttons != 0);
+                    last_button_state_pressed = (read_arcade_buttons() != 0);
                     write_arcade_leds(0x0000);
                     c_state = CODE_WAIT_INPUT;
                 }
@@ -1220,11 +1249,13 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
     uint8_t current_round = 0;
     uint8_t current_chain_length = 0; // Рандомная длина от 3 до 8
     uint8_t current_step_in_chain = 0;
+    uint8_t no_go_step = 0;           // Гарантированный шаг «красного света» в цепочке
+    bool no_go_used = false;
     
     uint16_t current_target_mask = 0;
     
-    uint32_t step_ticks_counter = 0;
     int64_t target_deadline_us = 0;
+    int64_t no_go_deadline_us = 0;
     
     uint32_t score = 0;
     uint32_t penalties = 0;
@@ -1245,11 +1276,15 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
 
                 current_round++;
                 current_step_in_chain = 0;
+                no_go_used = false;
                 
                 // Рандомная длина цепочки от 3 до 8
                 current_chain_length = 3 + (esp_random() % 6);
+                // Гарантируем хотя бы 1 красный сигнал за цепочку (не на самом первом шаге)
+                no_go_step = (uint8_t)(2 + (esp_random() % (current_chain_length - 1)));
                 
-                ESP_LOGI(TAG, "--- Round %u/%u: Chain length %u ---", current_round, rounds, current_chain_length);
+                ESP_LOGI(TAG, "--- Round %u/%u: Chain length %u (red at step %u) ---",
+                         current_round, rounds, current_chain_length, no_go_step);
                 tl_state = TL_GO_SPAWN_TARGET;
                 break;
             }
@@ -1264,20 +1299,16 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
                 }
 
                 current_step_in_chain++;
-                step_ticks_counter = 0;
 
-                // С вероятностью 20% на любом шаге может внезапно выпасть «Красный свет» (No-Go)
-                // кроме самого первого шага цепочки
-                if (current_step_in_chain > 1 && (esp_random() % 100 < 20)) {
-                    int s1 = (int)(esp_random() % 10);
-                    int s2;
-                    do {
-                        s2 = (int)(esp_random() % 10);
-                    } while (s2 == s1);
-                    current_target_mask = (uint16_t)((1u << s1) | (1u << s2));
+                // Гарантированный красный сигнал на выбранном шаге + 20% шанс на остальных (кроме 1-го)
+                if ((!no_go_used && current_step_in_chain == no_go_step) ||
+                    (current_step_in_chain > 1 && (esp_random() % 100 < 20))) {
+                    no_go_used = true;
+                    current_target_mask = 0x03FF; // Все 10 светодиодов горят — «Красный свет»!
                     write_arcade_leds(current_target_mask);
+                    no_go_deadline_us = esp_timer_get_time() + 1500000;
                     tl_state = TL_NO_GO_SIGNAL;
-                    ESP_LOGW(TAG, "NO-GO SIGNAL (LEDs %d & %d)! Stop pressing!", s1, s2);
+                    ESP_LOGW(TAG, "NO-GO SIGNAL (ALL 10 LEDs)! Stop pressing!");
                     break;
                 }
 
@@ -1312,9 +1343,8 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
             }
 
             case TL_NO_GO_SIGNAL: {
-                // Режим «Стой / Не нажимай»: 2 случайных диода горят ровно 1.5 секунды
-                step_ticks_counter++;
-                write_arcade_leds(current_target_mask);
+                // Режим «Стой / Не нажимай»: все 10 диодов горят ровно 1.5 секунды
+                write_arcade_leds(0x03FF);
 
                 // Если игрок по инерции нажал хоть одну кнопку во время запрета — штраф!
                 if (new_buttons != 0) {
@@ -1323,10 +1353,11 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
                 }
 
                 // Длительность сигнала No-Go вышла (1500 мс)
-                if (step_ticks_counter >= (1500 / frequency_ms)) {
+                if (esp_timer_get_time() >= no_go_deadline_us) {
                     write_arcade_leds(0x0000);
                     game_wait_ms(200);
                     last_wake_time = xTaskGetTickCount();
+                    previous_buttons = read_arcade_buttons();
                     tl_state = TL_GO_SPAWN_TARGET; // Возвращаемся к обычному режиму
                 }
                 break;
@@ -1583,8 +1614,9 @@ static uint16_t wave_mask_at(int8_t index, int8_t direction, uint8_t width) {
 }
 
 // Игра 11: волна от одного края до другого и обратно.
-// При попадании по горящему LED волна сразу разворачивается в обратную сторону.
-// Скорость шага ускоряется по раундам от initial_speed_ms до min_speed_ms (30 мс).
+// При отбитии волны (попадании по горящему LED) раунд сразу идёт дальше,
+// скорость шага ускоряется от initial_speed_ms до min_speed_ms (30 мс),
+// а сама волна разворачивается назад (или стартует с противоположного края).
 static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ms,
                                 uint32_t min_speed_ms, uint8_t width) {
     if (width < 1) {
@@ -1607,7 +1639,6 @@ static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ms,
     uint8_t completed_rounds = 0;
     uint32_t hits = 0;
     uint32_t misses = 0;
-    bool step_hit = false;
     bool pressed_before = (read_arcade_buttons() != 0);
     uint16_t mask = wave_mask_at(index, direction, width);
     write_arcade_leds(mask);
@@ -1624,6 +1655,17 @@ static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ms,
             pressed_before = true;
             if (now_us <= deadline_us && (pressed & mask) != 0 && (pressed & ~mask) == 0) {
                 hits++;
+                completed_rounds++;
+                if (completed_rounds >= rounds) {
+                    ESP_LOGI(TAG, "Wave hit! Round %u/%u completed!", completed_rounds, rounds);
+                    break;
+                }
+                if (rounds > 1 && initial_speed_ms > min_speed_ms) {
+                    speed_ms = initial_speed_ms -
+                        ((initial_speed_ms - min_speed_ms) * completed_rounds) / (rounds - 1);
+                } else {
+                    speed_ms = min_speed_ms;
+                }
                 int tail = (int)index - (int)direction * ((int)width - 1);
                 if (tail < 0) {
                     tail = 0;
@@ -1632,8 +1674,13 @@ static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ms,
                     tail = 9;
                 }
                 if (direction == 1 && tail == 0) {
-                    step_hit = true;
-                    ESP_LOGI(TAG, "Wave hit at left edge (hits=%lu)", (unsigned long)hits);
+                    // Отбили у самого левого края — запускаем встречную волну справа
+                    direction = -1;
+                    index = 9;
+                } else if (direction == -1 && tail == 9) {
+                    // Отбили у самого правого края — запускаем встречную волну слева
+                    direction = 1;
+                    index = 0;
                 } else {
                     direction = (int8_t)(-direction);
                     int next_idx = tail + (int)direction;
@@ -1644,32 +1691,29 @@ static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ms,
                         next_idx = 9;
                     }
                     index = (int8_t)next_idx;
-                    step_hit = false;
-                    mask = wave_mask_at(index, direction, width);
-                    write_arcade_leds(mask);
-                    deadline_us = now_us + (int64_t)speed_ms * 1000;
-                    ESP_LOGI(TAG, "Wave hit & reverse! dir=%d, idx=%d, speed=%lu ms",
-                             direction, index, (unsigned long)speed_ms);
                 }
+                mask = wave_mask_at(index, direction, width);
+                write_arcade_leds(mask);
+                deadline_us = now_us + (int64_t)speed_ms * 1000;
+                ESP_LOGI(TAG, "Wave deflected! Round %u/%u -> dir=%d, idx=%d, speed=%lu ms",
+                         completed_rounds + 1, rounds, direction, index, (unsigned long)speed_ms);
             } else if (now_us <= deadline_us) {
                 misses++;
             }
         }
         if (now_us >= deadline_us) {
-            if (!step_hit) {
-                misses++;
-            }
-            step_hit = false;
             if (direction == 1 && index == 9) {
                 direction = -1;
                 index = 8;
             } else if (direction == -1 && index == 0) {
+                // Волна прошла весь цикл без отбития — фиксируем промах и переходим к следующему раунду
+                misses++;
                 completed_rounds++;
                 if (completed_rounds >= rounds) {
                     break;
                 }
                 write_arcade_leds(0x03FF);
-                game_wait_ms(300);
+                game_wait_ms(200);
                 last_wake_time = xTaskGetTickCount();
                 if (!game_running_session(GAME_STATE_WAVE_CHASE)) {
                     break;
@@ -1683,7 +1727,7 @@ static void run_wave_chase_game(uint8_t rounds, uint32_t initial_speed_ms,
                 index = 0;
                 direction = 1;
                 pressed_before = (read_arcade_buttons() != 0);
-                ESP_LOGI(TAG, "Wave round %u/%u: speed=%lu ms",
+                ESP_LOGI(TAG, "Wave missed! Round %u/%u: speed=%lu ms",
                          completed_rounds + 1, rounds, (unsigned long)speed_ms);
             } else {
                 index += direction;
@@ -1840,7 +1884,7 @@ static void run_pilot_navigator_game(uint8_t rounds, uint32_t pilot_interval_ms,
 
 
 // Игра 13: длительность окна удара задаётся уровнем, затем ускоряется.
-// Пауза равна длительности окна; быстрее 180 мс окно не становится.
+// Пауза равна длительности окна; быстрее 250 мс окно не становится.
 static void run_rhythm_game(uint8_t beats, uint32_t start_interval_ms,
                             uint32_t min_interval_ms, uint32_t frequency_ms) {
     TickType_t last_wake_time = xTaskGetTickCount();
