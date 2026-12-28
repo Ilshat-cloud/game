@@ -1,8 +1,7 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/3",
+    "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/2",
     "selectedActionObject": "[gameUI.v12-rhythm.eez-project]:/actions/1",
-    "selectedFontObject": "[gameUI.v12-rhythm.eez-project]:/fonts/1",
     "selectedBitmapObject": "[gameUI.v12-rhythm.eez-project]:/bitmaps/22",
     "subnavigationSelectedItems": {}
   },
@@ -239,7 +238,8 @@
                   },
                   "icon": "svg:page"
                 }
-              ]
+              ],
+              "active": true
             },
             {
               "type": "row",
@@ -259,8 +259,7 @@
                       "enableClose": false,
                       "icon": "svg:properties"
                     }
-                  ],
-                  "active": true
+                  ]
                 },
                 {
                   "type": "tabset",
