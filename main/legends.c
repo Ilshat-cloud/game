@@ -221,8 +221,8 @@ void ui_show_legend(lv_obj_t *scr, int game_id, int level, const game_settings_t
     char text[768];
     legend_describe(game_id, level, settings, text, sizeof(text));
     set_var_legend_of_game(text);
-    // В текущем screens.c это статический лейбл, а не EEZ-переменная.
-    if (scr == objects.game && objects.obj35 != NULL && lv_obj_is_valid(objects.obj35)) {
-        lv_label_set_text(objects.obj35, text);
+    // В текущем screens.c (коммит dda5820) лейбл легенды — это objects.obj34.
+    if (scr == objects.game && objects.obj34 != NULL && lv_obj_is_valid(objects.obj34)) {
+        lv_label_set_text(objects.obj34, text);
     }
 }
