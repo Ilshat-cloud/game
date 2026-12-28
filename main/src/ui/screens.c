@@ -649,8 +649,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_1
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj20 = obj;
+            objects.lvl_btn_1 = obj;
             lv_obj_set_pos(obj, 145, 110);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)1);
@@ -693,8 +694,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_2
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj21 = obj;
+            objects.lvl_btn_2 = obj;
             lv_obj_set_pos(obj, 347, 110);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)2);
@@ -742,8 +744,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_3
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj22 = obj;
+            objects.lvl_btn_3 = obj;
             lv_obj_set_pos(obj, 544, 110);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)3);
@@ -791,8 +794,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_4
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj23 = obj;
+            objects.lvl_btn_4 = obj;
             lv_obj_set_pos(obj, 145, 230);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)4);
@@ -840,8 +844,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_5
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj24 = obj;
+            objects.lvl_btn_5 = obj;
             lv_obj_set_pos(obj, 347, 230);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)5);
@@ -889,8 +894,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_6
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj25 = obj;
+            objects.lvl_btn_6 = obj;
             lv_obj_set_pos(obj, 544, 230);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)6);
@@ -938,8 +944,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_7
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj26 = obj;
+            objects.lvl_btn_7 = obj;
             lv_obj_set_pos(obj, 145, 350);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)7);
@@ -987,8 +994,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_8
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj27 = obj;
+            objects.lvl_btn_8 = obj;
             lv_obj_set_pos(obj, 347, 350);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)8);
@@ -1036,8 +1044,9 @@ void create_screen_levels() {
             }
         }
         {
+            // lvl_btn_9
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj28 = obj;
+            objects.lvl_btn_9 = obj;
             lv_obj_set_pos(obj, 544, 350);
             lv_obj_set_size(obj, 104, 104);
             lv_obj_add_event_cb(obj, action_level_select, LV_EVENT_PRESSED, (void *)9);
@@ -1142,7 +1151,7 @@ void create_screen_game() {
         lv_obj_t *parent_obj = obj;
         {
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj29 = obj;
+            objects.obj20 = obj;
             lv_obj_set_pos(obj, 12, 12);
             lv_obj_set_size(obj, 56, 56);
             lv_obj_add_event_cb(obj, action_back_to_main_window, LV_EVENT_PRESSED, (void *)0);
@@ -1166,7 +1175,7 @@ void create_screen_game() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj30 = obj;
+            objects.obj21 = obj;
             lv_obj_set_pos(obj, 80, 12);
             lv_obj_set_size(obj, 440, 34);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1175,7 +1184,7 @@ void create_screen_game() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj31 = obj;
+            objects.obj22 = obj;
             lv_obj_set_pos(obj, 80, 44);
             lv_obj_set_size(obj, 440, 24);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a9e), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1184,7 +1193,7 @@ void create_screen_game() {
         }
         {
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj32 = obj;
+            objects.obj23 = obj;
             lv_obj_set_pos(obj, 600, 12);
             lv_obj_set_size(obj, 200, 60);
             lv_obj_set_style_bg_color(obj, lv_color_hex(0x2a2a16), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1210,7 +1219,7 @@ void create_screen_game() {
         }
         {
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.obj33 = obj;
+            objects.obj24 = obj;
             lv_obj_set_pos(obj, 12, 92);
             lv_obj_set_size(obj, 380, 388);
             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1226,8 +1235,9 @@ void create_screen_game() {
             {
                 lv_obj_t *parent_obj = obj;
                 {
+                    // legend_label
                     lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.obj34 = obj;
+                    objects.legend_label = obj;
                     lv_obj_set_pos(obj, 0, -1);
                     lv_obj_set_size(obj, 380, 386);
                     lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a9e), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1239,7 +1249,7 @@ void create_screen_game() {
         }
         {
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.obj35 = obj;
+            objects.obj25 = obj;
             lv_obj_set_pos(obj, 408, 92);
             lv_obj_set_size(obj, 380, 280);
             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1426,7 +1436,7 @@ void create_screen_game() {
                 }
                 {
                     lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.obj36 = obj;
+                    objects.obj26 = obj;
                     lv_obj_set_pos(obj, 4, -84);
                     lv_obj_set_size(obj, 380, 109);
                     lv_obj_set_style_text_color(obj, lv_color_hex(0x4db8ff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1528,10 +1538,10 @@ void tick_screen_game() {
     }
     {
         const char *new_val = get_var_metrics();
-        const char *cur_val = lv_label_get_text(objects.obj36);
+        const char *cur_val = lv_label_get_text(objects.obj26);
         if (strcmp(new_val, cur_val) != 0) {
-            tick_value_change_obj = objects.obj36;
-            lv_label_set_text(objects.obj36, new_val);
+            tick_value_change_obj = objects.obj26;
+            lv_label_set_text(objects.obj26, new_val);
             tick_value_change_obj = NULL;
         }
     }
@@ -1549,7 +1559,7 @@ void create_screen_result() {
         lv_obj_t *parent_obj = obj;
         {
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj37 = obj;
+            objects.obj27 = obj;
             lv_obj_set_pos(obj, 12, 12);
             lv_obj_set_size(obj, 56, 56);
             lv_obj_add_event_cb(obj, action_continue_to_levels, LV_EVENT_PRESSED, (void *)0);
@@ -1573,7 +1583,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj38 = obj;
+            objects.obj28 = obj;
             lv_obj_set_pos(obj, 80, 12);
             lv_obj_set_size(obj, 440, 34);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1583,7 +1593,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj39 = obj;
+            objects.obj29 = obj;
             lv_obj_set_pos(obj, 80, 44);
             lv_obj_set_size(obj, 440, 24);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a9e), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1593,7 +1603,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_button_create(parent_obj);
-            objects.obj40 = obj;
+            objects.obj30 = obj;
             lv_obj_set_pos(obj, 600, 12);
             lv_obj_set_size(obj, 200, 60);
             lv_obj_set_style_bg_color(obj, lv_color_hex(0x2a2a16), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1643,7 +1653,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj41 = obj;
+            objects.obj31 = obj;
             lv_obj_set_pos(obj, 0, 285);
             lv_obj_set_size(obj, 800, 30);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x4db8ff), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1653,7 +1663,7 @@ void create_screen_result() {
         }
         {
             lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.obj42 = obj;
+            objects.obj32 = obj;
             lv_obj_set_pos(obj, 0, 315);
             lv_obj_set_size(obj, 800, 28);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a9e), LV_PART_MAIN | LV_STATE_DEFAULT);

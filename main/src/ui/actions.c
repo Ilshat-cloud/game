@@ -342,8 +342,9 @@ static void ui_levels_refresh(int gid) {
     score_get_snapshot(&snapshot);
     uint8_t unlocked = snapshot.unlocked[gi];
     lv_obj_t *levels[9] = {
-        objects.obj20, objects.obj21, objects.obj22, objects.obj23, objects.obj24,
-        objects.obj25, objects.obj26, objects.obj27, objects.obj28
+        objects.lvl_btn_1, objects.lvl_btn_2, objects.lvl_btn_3,
+        objects.lvl_btn_4, objects.lvl_btn_5, objects.lvl_btn_6,
+        objects.lvl_btn_7, objects.lvl_btn_8, objects.lvl_btn_9
     };
     lv_obj_t *locks[9] = {
         NULL, objects.llock2, objects.llock3, objects.llock4, objects.llock5,

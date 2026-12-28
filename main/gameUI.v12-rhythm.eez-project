@@ -3021,7 +3021,7 @@
                   "userData": 1
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_1",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -3236,7 +3236,7 @@
                   "userData": 2
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_2",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -3498,7 +3498,7 @@
                   "userData": 3
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_3",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -3760,7 +3760,7 @@
                   "userData": 4
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_4",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -4022,7 +4022,7 @@
                   "userData": 5
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_5",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -4284,7 +4284,7 @@
                   "userData": 6
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_6",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -4546,7 +4546,7 @@
                   "userData": 7
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_7",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -4808,7 +4808,7 @@
                   "userData": 8
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_8",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -5070,7 +5070,7 @@
                   "userData": 9
                 }
               ],
-              "identifier": "",
+              "identifier": "lvl_btn_9",
               "leftUnit": "px",
               "topUnit": "px",
               "widthUnit": "px",
@@ -5846,6 +5846,7 @@
                   },
                   "timeline": [],
                   "eventHandlers": [],
+                  "identifier": "legend_label",
                   "leftUnit": "px",
                   "topUnit": "px",
                   "widthUnit": "px",
