@@ -220,7 +220,7 @@ static void apply_settings_from_level(int gid, int level) {
             game_settings.rounds = 11;
             game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
             game_settings.reaction_ms = default_reaction_ms;
-            game_settings.game_duriation_sec = default_duration_sec;
+            game_settings.game_duriation_sec = 30;
             game_settings.difficulty_level1 = 2000U - ((2000U - 400U) * reaction_level) / 8U;
             game_settings.difficulty_level2 = 0;
             break;
