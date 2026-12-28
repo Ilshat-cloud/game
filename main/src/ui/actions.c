@@ -146,6 +146,7 @@ void action_change_screen_to_settings(lv_event_t * e){
 }
 void action_back_to_main_window(lv_event_t * e){
     (void)e;
+    ui_mb_set_countdown(0);
     lv_scr_load(objects.main);
     ui_refresh_points_all();
     ensure_game_ui_timer();
@@ -391,6 +392,7 @@ void action_level_select(lv_event_t * e){
     // (раньше тут сразу ставился current_game = game_id, поэтому игра
     //  начиналась сама при входе с меню).
     game_request_stop();
+    ui_mb_set_countdown(0);
     score_result_clear();
     game_request_idle_leds(0);
     lv_scr_load(objects.game);
@@ -464,6 +466,7 @@ void action_stop_current_game(lv_event_t * e) {
     }
     //Возвращаем в меню ожидания (ручная остановка — экран Result НЕ показываем)
     game_request_stop();
+    ui_mb_set_countdown(0);
     score_result_clear();
     game_request_idle_leds(0);
     ui_update_game_buttons(false);

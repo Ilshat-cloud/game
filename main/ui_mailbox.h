@@ -25,6 +25,8 @@ void ui_mb_invalidate_mirror(void); // при входе на игровой э�
 void ui_mb_celebrate(void);          // салют на активном экране
 void ui_mb_mirror_leds(uint16_t leds); // зеркало LED на круги led_1..led_10
 void ui_mb_mirror_btns(uint16_t btns); // зеркало кнопок на круги led_1..led_10
+void ui_mb_set_countdown(uint8_t value); // 3, 2, 1 = показать цифру; 0 = скрыть
+bool ui_mb_is_countdown_hidden(void); // true, когда LVGL уже скрыл панель отсчёта
 
 #ifdef __cplusplus
 }

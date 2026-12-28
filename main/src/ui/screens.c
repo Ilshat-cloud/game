@@ -1491,6 +1491,16 @@ void create_screen_game() {
                 }
             }
         }
+        {
+            // countdown_image (мультяшные битмапы 3 -> 2 -> 1, по центру 800x480)
+            lv_obj_t *obj = lv_image_create(parent_obj);
+            objects.countdown_image = obj;
+            lv_obj_set_pos(obj, 250, 165);
+            lv_obj_set_size(obj, 300, 150);
+            lv_image_set_src(obj, &img_countdown_3);
+            lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_PRESS_LOCK|LV_OBJ_FLAG_CLICK_FOCUSABLE|LV_OBJ_FLAG_GESTURE_BUBBLE|LV_OBJ_FLAG_SNAPPABLE|LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_SCROLL_ELASTIC|LV_OBJ_FLAG_SCROLL_MOMENTUM|LV_OBJ_FLAG_SCROLL_CHAIN_HOR|LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+        }
     }
     
     tick_screen_game();

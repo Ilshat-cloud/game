@@ -11,7 +11,7 @@
 #include <stddef.h>
 
 #define ONBOARD_LED_PIN 0  // Твой пин IO0
-#define GAME_START_DELAY_MS 2000u // Все LED горят перед запуском игры
+#define GAME_START_DELAY_MS 3000u // Ровно 3 с перед запуском игры (обратный отсчёт 3..2..1, старт сразу после скрытия 1)
 #define WAVE_MIN_SPEED_MS 30u // Минимальный шаг волны, мс
 
 static const char *TAG = "games_engine";
@@ -157,16 +157,36 @@ static bool game_prepare_start(game_state_t game) {
     }
     write_arcade_leds(MCP_BTN_MASK_ALL);
     int64_t deadline_us = esp_timer_get_time() + (int64_t)GAME_START_DELAY_MS * 1000;
+    uint8_t last_countdown = 0xFF;
     TickType_t last_wake_time = xTaskGetTickCount();
     TickType_t frequency = pdMS_TO_TICKS(GAME_BUTTON_POLL_MS);
     while (game_running_session(game)) {
         read_arcade_buttons();
-        if (!game_running_session(game) || esp_timer_get_time() >= deadline_us) {
+        int64_t remaining_us = deadline_us - esp_timer_get_time();
+        if (!game_running_session(game) || remaining_us <= 0) {
             break;
+        }
+        // Пороги строго по секундам: >2 с -> "3", >1 с -> "2", >0 с -> "1".
+        uint8_t cd = 1;
+        if (remaining_us > 2000000) {
+            cd = 3;
+        } else if (remaining_us > 1000000) {
+            cd = 2;
+        }
+        if (cd != last_countdown) {
+            last_countdown = cd;
+            ui_mb_set_countdown(cd);
         }
         game_delay_until(&last_wake_time, frequency);
     }
+    ui_mb_set_countdown(0);
     write_arcade_leds(0);
+    // Даём LVGL (таймер 50 мс на ядре 0) скрыть "1" до запуска игры (с ограничением 150 мс).
+    int64_t hide_wait_deadline_us = esp_timer_get_time() + 150000;
+    while (game_running_session(game) && !ui_mb_is_countdown_hidden() && esp_timer_get_time() < hide_wait_deadline_us) {
+        read_arcade_buttons();
+        game_delay_until(&last_wake_time, frequency);
+    }
     return game_running_session(game);
 }
 
@@ -438,7 +458,7 @@ static void run_simon_game(uint8_t max_levels, uint32_t frequency_ms) {
 
     bool last_button_state_pressed = false;
 
-    // Небольшая пауза после стартовой засветки game_prepare_start (2 с),
+    // Небольшая пауза после стартовой засветки game_prepare_start (3 с),
     // чтобы первый шаг последовательности сразу был различим.
     write_arcade_leds(0x0000);
     game_wait_ms(300);

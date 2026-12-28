@@ -113,6 +113,7 @@ typedef struct _objects_t {
     lv_obj_t *obj37;
     lv_obj_t *start_game_btn;
     lv_obj_t *stop_game_btn;
+    lv_obj_t *countdown_image;
     lv_obj_t *obj38;
     lv_obj_t *obj39;
     lv_obj_t *obj40;

@@ -2,6 +2,8 @@
   "navigation": {
     "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/3",
     "selectedActionObject": "[gameUI.v12-rhythm.eez-project]:/actions/1",
+    "selectedFontObject": "[gameUI.v12-rhythm.eez-project]:/fonts/1",
+    "selectedBitmapObject": "[gameUI.v12-rhythm.eez-project]:/bitmaps/22",
     "subnavigationSelectedItems": {}
   },
   "layoutModel": {
@@ -22,6 +24,7 @@
           },
           {
             "type": "border",
+            "selected": 1,
             "size": 240,
             "location": "right",
             "children": [
@@ -188,7 +191,7 @@
               "type": "tabset",
               "id": "EDITORS",
               "weight": 65,
-              "selected": 3,
+              "selected": 2,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
@@ -236,8 +239,7 @@
                   },
                   "icon": "svg:page"
                 }
-              ],
-              "active": true
+              ]
             },
             {
               "type": "row",
@@ -257,7 +259,8 @@
                       "enableClose": false,
                       "icon": "svg:properties"
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",
@@ -648,7 +651,8 @@
                       "component": "bitmaps",
                       "enableClose": false
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",
@@ -1118,13 +1122,14 @@
           "5": {
             "10": {}
           },
-          "6": {}
+          "6": {},
+          "8": {}
         }
       },
       "transform": {
         "translate": {
           "x": -400,
-          "y": -40
+          "y": -340
         },
         "scale": 1
       },
@@ -1200,7 +1205,12 @@
   "lvglState": "DEFAULT",
   "lvglExpandedPropertiesGroup": [
     "BACKGROUND",
-    "BORDER"
+    "BORDER",
+    "POSITION AND SIZE",
+    "MARGIN",
+    "PADDING",
+    "LAYOUT",
+    "TEXT"
   ],
   "showInactiveFlowsInDebugger": true,
   "globalFlowZoom": true,
