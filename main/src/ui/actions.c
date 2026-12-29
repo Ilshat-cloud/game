@@ -251,11 +251,13 @@ static void apply_settings_from_level(int gid, int level) {
             break;
 
         case GAME_STATE_MIRROR:
+            // Окно реакции: от 1500 мс (уровень 1) до 500 мс (уровень 10) в difficulty_level1;
+            // reaction_ms оставляем в [GAME_REACTION_FAST_MS..GAME_REACTION_SLOW_MS] для проверки game_request_start().
             game_settings.rounds = default_rounds;
             game_settings.frequency_ms = GAME_BUTTON_POLL_MS;
             game_settings.reaction_ms = default_reaction_ms;
             game_settings.game_duriation_sec = default_duration_sec;
-            game_settings.difficulty_level1 = default_reaction_ms;
+            game_settings.difficulty_level1 = 1500U - ((1500U - 500U) * level_step) / 9U;
             game_settings.difficulty_level2 = 0;
             break;
 
@@ -286,7 +288,7 @@ static void apply_settings_from_level(int gid, int level) {
             game_settings.reaction_ms = default_reaction_ms;
             game_settings.game_duriation_sec = default_duration_sec;
             game_settings.difficulty_level1 = 500U - ((500U - 30U) * level_step) / 9U;
-            game_settings.difficulty_level2 = 3U - (dd * 2U) / 100U;
+            game_settings.difficulty_level2 = 3U - (level>5 ? 2U : (level>2 ? 1U : 0U)); // ширина волны: 3,2,1
             break;
 
         case GAME_STATE_PILOT_NAVIGATOR:

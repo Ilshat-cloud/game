@@ -910,9 +910,13 @@ static void run_candle_shoot_game(uint32_t burn_time_ms, uint32_t game_duration_
 // max_inputs_per_round - сколько кнопок игрок может нажать за одну попытку
 // game_duration_sec - общее время игры в секундах (например, 60)
 // frequency_ms - частота опроса (например, 50 мс)
+#define SECRET_HINT_HOLD_US 1000000LL // Удержание >= 1 с: режим подсказки и сброс последовательности
+#define SECRET_BLINK_US     100000LL  // Мигание (100 мс вкл / 100 мс выкл), заметное даже при коротком нажатии
+
 static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_round, uint32_t game_duration_sec, uint32_t frequency_ms) {
-    ESP_LOGI(TAG, "Starting Game 7: Secret Code (Length: %u, Max inputs: %u, Duration: %lus)", 
-             code_length, max_inputs_per_round, (unsigned long)game_duration_sec);
+    (void)max_inputs_per_round;
+    ESP_LOGI(TAG, "Starting Game 7: Secret Code (Length: %u, Duration: %lus)",
+             code_length, (unsigned long)game_duration_sec);
 
     TickType_t last_wake_time = xTaskGetTickCount();
     const TickType_t frequency = pdMS_TO_TICKS(frequency_ms);
@@ -920,10 +924,16 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
     typedef enum {
         CODE_GENERATE_NEW,
         CODE_WAIT_INPUT,
-        CODE_SHOW_FEEDBACK,
+        CODE_HOLDING,
         CODE_WIN,
         CODE_GAME_OVER
     } code_state_t;
+
+    typedef enum {
+        HINT_NONE = 0,      // Кнопки нет в коде — не горит
+        HINT_MISPLACED = 1, // Кнопка есть в коде, но не на этом месте — мигает
+        HINT_EXACT = 2      // Кнопка на своём месте — горит постоянно
+    } secret_hint_t;
 
     code_state_t c_state = CODE_GENERATE_NEW;
     if (code_length < 1) {
@@ -932,24 +942,26 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
     if (code_length > 7) {
         code_length = 7;
     }
-    // Одна попытка должна содержать ровно столько кнопок, сколько в коде.
-    max_inputs_per_round = code_length;
+
     uint32_t cracked_codes = 0;
-    uint8_t secret_code[10];    // Массив секретного кода (значения 0..9 для кнопок)
-    uint8_t player_input[10];   // Массив текущего ввода игрока
+    uint8_t secret_code[10] = {0};   // Уникальные кнопки кода (0..9)
+    uint8_t player_input[10] = {0};  // Текущая вводимая последовательность
     uint8_t input_count = 0;
 
-    int64_t game_deadline_us = esp_timer_get_time() + (int64_t)game_duration_sec * 1000000;
-    int64_t feedback_deadline_us = 0;
+    int64_t game_deadline_us = esp_timer_get_time() + (int64_t)game_duration_sec * 1000000LL;
+    int64_t press_start_us = 0;
     int64_t blink_toggle_us = 0;
 
-    bool last_button_state_pressed = (read_arcade_buttons() != 0);
-    uint16_t feedback_led_mask = 0;
-    uint16_t blinking_led_mask = 0;
-    bool pwm_state = true;
+    uint16_t prev_buttons = read_arcade_buttons();
+    uint8_t held_btn = 0;
+    secret_hint_t held_hint = HINT_NONE;
+    bool is_hint_hold = false;
+    bool blink_on = true;
 
     while (game_running_session(GAME_STATE_SECRET_CODE)) {
         uint16_t pressed_buttons = read_arcade_buttons();
+        uint16_t new_buttons = (uint16_t)(pressed_buttons & ~prev_buttons);
+        prev_buttons = pressed_buttons;
         int64_t now_us = esp_timer_get_time();
 
         // Общий таймер игры
@@ -960,7 +972,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
 
         switch (c_state) {
             case CODE_GENERATE_NEW: {
-                // Генерируем уникальный секретный код из code_length элементов (без повторов)
+                // Генерируем случайную последовательность из уникальных кнопок 0..9
                 bool used[10] = {false};
                 for (int i = 0; i < code_length; i++) {
                     int val;
@@ -970,153 +982,168 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                     used[val] = true;
                     secret_code[i] = (uint8_t)val;
                 }
-                
+
                 ESP_LOGI(TAG, "New secret code generated! (Length: %u)", code_length);
                 for (int i = 0; i < code_length; i++) {
                     ESP_LOGI(TAG, "  Secret[%d] = %u", i, secret_code[i]);
                 }
 
                 input_count = 0;
-                for(int i=0; i<code_length; i++) player_input[i] = 255;
-                last_button_state_pressed = (pressed_buttons != 0);
-                
+                for (int i = 0; i < code_length; i++) {
+                    player_input[i] = 255;
+                }
+                prev_buttons = read_arcade_buttons();
                 write_arcade_leds(0x0000);
                 c_state = CODE_WAIT_INPUT;
                 break;
             }
 
-            case CODE_WAIT_INPUT:
-                // Ждем пока игрок наберет ровно max_inputs_per_round уникальных кнопок
-                if (pressed_buttons > 0 && !last_button_state_pressed) {
-                    last_button_state_pressed = true;
-
-                    // Определяем номер нажатой кнопки
-                    int pressed_idx = -1;
+            case CODE_WAIT_INPUT: {
+                if (new_buttons != 0) {
+                    int idx = -1;
                     for (int i = 0; i < 10; i++) {
-                        if (pressed_buttons & (1 << i)) {
-                            pressed_idx = i;
+                        if (new_buttons & (1u << i)) {
+                            idx = i;
                             break;
                         }
                     }
+                    if (idx >= 0) {
+                        held_btn = (uint8_t)idx;
+                        press_start_us = now_us;
+                        is_hint_hold = false;
+                        blink_on = true;
+                        blink_toggle_us = now_us + SECRET_BLINK_US;
 
-                    bool duplicate = false;
-                    for (int i = 0; i < input_count; i++) {
-                        if (player_input[i] == (uint8_t)pressed_idx) {
-                            duplicate = true;
-                            break;
+                        // Мгновенно проверяем нажатую кнопку для текущей позиции
+                        if (held_btn == secret_code[input_count]) {
+                            held_hint = HINT_EXACT;
+                        } else {
+                            held_hint = HINT_NONE;
+                            for (int i = 0; i < code_length; i++) {
+                                if (secret_code[i] == held_btn) {
+                                    held_hint = HINT_MISPLACED;
+                                    break;
+                                }
+                            }
                         }
-                    }
-                    if (duplicate) {
-                        ESP_LOGI(TAG, "Duplicate input %d ignored", pressed_idx);
-                    } else if (pressed_idx != -1 && input_count < max_inputs_per_round) {
-                        player_input[input_count] = (uint8_t)pressed_idx;
-                        input_count++;
-                        ESP_LOGI(TAG, "Input added: %d (Total: %u/%u)", pressed_idx, input_count, max_inputs_per_round);
 
-                        // Подсвечиваем то, что уже ввел игрок
-                        uint16_t current_mask = 0;
-                        for(int i=0; i<input_count; i++) {
-                            current_mask |= (1 << player_input[i]);
-                        }
-                        write_arcade_leds(current_mask);
-
-                        // Если набрали нужное количество — переходим к проверке один раз
-                        if (input_count >= max_inputs_per_round) {
-                            feedback_led_mask = 0;   // Точные попадания (горят постоянно)
-                            blinking_led_mask = 0;   // Угаданы, но не на своих местах (будут мигать)
-                            bool secret_matched[10] = {false};
-                            bool input_matched[10] = {false};
-                            int exact_hits = 0;
-                            int misplaced_hits = 0;
-
-                            for (int i = 0; i < max_inputs_per_round && i < code_length; i++) {
-                                if (player_input[i] == secret_code[i]) {
-                                    feedback_led_mask |= (1 << player_input[i]);
-                                    secret_matched[i] = true;
-                                    input_matched[i] = true;
-                                    exact_hits++;
-                                }
-                            }
-                            if (exact_hits == code_length) {
-                                ESP_LOGI(TAG, "CODE CRACKED! Generating next code...");
-                                cracked_codes++;
-                                c_state = CODE_WIN;
-                                break;
-                            }
-                            for (int i = 0; i < max_inputs_per_round; i++) {
-                                if (input_matched[i]) {
-                                    continue;
-                                }
-                                for (int j = 0; j < code_length; j++) {
-                                    if (secret_matched[j]) {
-                                        continue;
-                                    }
-                                    if (player_input[i] == secret_code[j]) {
-                                        blinking_led_mask |= (1 << player_input[i]);
-                                        secret_matched[j] = true;
-                                        input_matched[i] = true;
-                                        misplaced_hits++;
-                                        break;
-                                    }
-                                }
-                            }
-                            ESP_LOGI(TAG, "Feedback: exact=%d (solid=0x%03X), misplaced=%d (blink=0x%03X)",
-                                     exact_hits, feedback_led_mask, misplaced_hits, blinking_led_mask);
-                            // Короткая пауза-разделитель: показываем набранные кнопки,
-                            // гасим на 200 мс и затем на полные 2 с включаем подсказку.
-                            game_wait_ms(120);
+                        if (held_hint == HINT_EXACT || held_hint == HINT_MISPLACED) {
+                            write_arcade_leds((uint16_t)(1u << held_btn));
+                        } else {
                             write_arcade_leds(0x0000);
-                            game_wait_ms(200);
-                            last_wake_time = xTaskGetTickCount();
-                            if (!game_running_session(GAME_STATE_SECRET_CODE)) {
-                                break;
-                            }
-                            now_us = esp_timer_get_time();
-                            pwm_state = true;
-                            blink_toggle_us = now_us + 150000; // 150 мс ON / 150 мс OFF — частое чёткое мигание
-                            feedback_deadline_us = now_us + 2000000; // полные 2 секунды показа подсказки
-                            write_arcade_leds(feedback_led_mask | blinking_led_mask);
-                            c_state = CODE_SHOW_FEEDBACK;
                         }
+                        ESP_LOGI(TAG, "Btn %u pressed at slot %u: %s",
+                                 (unsigned)held_btn, (unsigned)input_count,
+                                 held_hint == HINT_EXACT ? "EXACT (solid)" :
+                                 held_hint == HINT_MISPLACED ? "IN CODE (blink)" : "NOT IN CODE (off)");
+                        c_state = CODE_HOLDING;
                     }
-                } 
-                else if (pressed_buttons == 0) {
-                    last_button_state_pressed = false;
                 }
                 break;
+            }
 
-            case CODE_SHOW_FEEDBACK: {
-                if (now_us >= blink_toggle_us) {
-                    blink_toggle_us += 150000;
-                    if (blink_toggle_us <= now_us) {
-                        blink_toggle_us = now_us + 150000;
+            case CODE_HOLDING: {
+                bool still_held = (pressed_buttons & (1u << held_btn)) != 0;
+                if (still_held) {
+                    // Удержание >= 1 с — режим подсказки, текущая последовательность сбрасывается
+                    if (!is_hint_hold && (now_us - press_start_us) >= SECRET_HINT_HOLD_US) {
+                        is_hint_hold = true;
+                        input_count = 0;
+                        for (int i = 0; i < code_length; i++) {
+                            player_input[i] = 255;
+                        }
+                        ESP_LOGI(TAG, "Hold >= 1s on btn %u: hint mode, sequence reset", (unsigned)held_btn);
                     }
-                    pwm_state = !pwm_state;
+
+                    // Пока держим: точное попадание горит ровно, не на своём месте — мигает, чужая — не горит
+                    if (held_hint == HINT_EXACT) {
+                        write_arcade_leds((uint16_t)(1u << held_btn));
+                    } else if (held_hint == HINT_MISPLACED) {
+                        if (now_us >= blink_toggle_us) {
+                            blink_toggle_us += SECRET_BLINK_US;
+                            if (blink_toggle_us <= now_us) {
+                                blink_toggle_us = now_us + SECRET_BLINK_US;
+                            }
+                            blink_on = !blink_on;
+                        }
+                        write_arcade_leds(blink_on ? (uint16_t)(1u << held_btn) : 0x0000);
+                    } else {
+                        write_arcade_leds(0x0000);
+                    }
+                    break;
                 }
 
-                uint16_t render_mask = feedback_led_mask;
-                if (pwm_state) {
-                    render_mask |= blinking_led_mask;
-                }
-                write_arcade_leds(render_mask);
+                // Кнопку отпустили — сразу гасим светодиод
+                write_arcade_leds(0x0000);
 
-                if (now_us >= feedback_deadline_us) {
-                    // Сбрасываем попытку и даем ввести заново
-                    input_count = 0;
-                    for(int i=0; i<code_length; i++) player_input[i] = 255;
-                    last_button_state_pressed = (read_arcade_buttons() != 0);
-                    write_arcade_leds(0x0000);
+                if (is_hint_hold) {
+                    // Было удержание >= 1 с (подсказка): последовательность уже сброшена
+                    c_state = CODE_WAIT_INPUT;
+                    break;
+                }
+
+                // Короткое нажатие (< 1 с): засчитываем шаг в проверку последовательности
+                bool duplicate = false;
+                for (int i = 0; i < input_count; i++) {
+                    if (player_input[i] == held_btn) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (duplicate) {
+                    ESP_LOGI(TAG, "Duplicate btn %u ignored", (unsigned)held_btn);
+                    c_state = CODE_WAIT_INPUT;
+                    break;
+                }
+
+                player_input[input_count++] = held_btn;
+                ESP_LOGI(TAG, "Sequence input: btn %u (%u/%u)",
+                         (unsigned)held_btn, (unsigned)input_count, (unsigned)code_length);
+
+                if (input_count >= code_length) {
+                    bool matched = true;
+                    for (int i = 0; i < code_length; i++) {
+                        if (player_input[i] != secret_code[i]) {
+                            matched = false;
+                            break;
+                        }
+                    }
+                    if (matched) {
+                        cracked_codes++;
+                        ESP_LOGI(TAG, "CODE CRACKED! Total: %lu", (unsigned long)cracked_codes);
+                        c_state = CODE_WIN;
+                    } else {
+                        ESP_LOGI(TAG, "Sequence mismatch! Resetting.");
+                        uint16_t err_mask = 0;
+                        for (int i = 0; i < code_length; i++) {
+                            err_mask |= (uint16_t)(1u << player_input[i]);
+                        }
+                        for (int k = 0; k < 2 && game_running_session(GAME_STATE_SECRET_CODE); k++) {
+                            write_arcade_leds(err_mask);
+                            game_wait_ms(100);
+                            write_arcade_leds(0x0000);
+                            game_wait_ms(100);
+                        }
+                        last_wake_time = xTaskGetTickCount();
+                        input_count = 0;
+                        for (int i = 0; i < code_length; i++) {
+                            player_input[i] = 255;
+                        }
+                        prev_buttons = read_arcade_buttons();
+                        c_state = CODE_WAIT_INPUT;
+                    }
+                } else {
                     c_state = CODE_WAIT_INPUT;
                 }
                 break;
             }
 
             case CODE_WIN:
-                // Успешный подбор — короткая пауза и генерация нового кода
+                // Успешный подбор — короткая вспышка всех LED и генерация нового кода
                 write_arcade_leds(0x03FF);
                 game_wait_ms(500);
                 last_wake_time = xTaskGetTickCount();
-                c_state = CODE_GENERATE_NEW;
+                c_state = CODE_GAME_OVER; // TODO был бесконечный режим, нужно исправить расчет счтеа по времени.
                 break;
 
             case CODE_GAME_OVER:
@@ -1151,8 +1178,15 @@ static void run_mirror_game(uint8_t rounds, uint32_t timeout_ms, uint32_t freque
     uint16_t target_expected_mask = 0; // Что должен нажать игрок
 
     int64_t deadline_us = 0;
-    uint16_t previous_buttons = 0;
+    uint16_t previous_buttons = read_arcade_buttons();
     uint32_t score = 0;
+
+    // Зеркальные пары (индексы 0..9 для светодиодов 1..10):
+    // 1<->7 (0<->6), 2<->6 (1<->5), 3<->8 (2<->7), 4<->10 (3<->9), 5<->9 (4<->8).
+    static const uint8_t MIRROR_MAP[10] = {
+        6, 5, 7, 9, 8,
+        1, 0, 2, 4, 3
+    };
 
     while (game_running_session(GAME_STATE_MIRROR)) {
         uint16_t pressed_buttons = read_arcade_buttons();
@@ -1168,32 +1202,20 @@ static void run_mirror_game(uint8_t rounds, uint32_t timeout_ms, uint32_t freque
 
                 current_round++;
 
-                // 1. Выбираем сторону источника: 0 = левая зона (биты 0..4), 1 = правая зона (биты 5..9)
-                int source_side = esp_random() % 2;
-                
-                // 2. Выбираем случайную точку (индекс 0..4 внутри креста «X»)
-                uint8_t point_idx = esp_random() % 5;
+                // Случайный светодиод (0..9) и его зеркальная пара по карте MIRROR_MAP.
+                uint8_t source_idx = (uint8_t)(esp_random() % 10);
+                uint8_t mirror_idx = MIRROR_MAP[source_idx];
 
-                target_display_mask = 0;
-                target_expected_mask = 0;
-
-                if (source_side == 0) {
-                    // Источник слева (0..4), значит зеркальный ответ ждем справа (5..9)
-                    target_display_mask = (1 << point_idx);
-                    target_expected_mask = (1 << (5 + point_idx));
-                } else {
-                    // Источник справа (5..9), значит зеркальный ответ ждем слева (0..4)
-                    target_display_mask = (1 << (5 + point_idx));
-                    target_expected_mask = (1 << point_idx);
-                }
+                target_display_mask = (uint16_t)(1u << source_idx);
+                target_expected_mask = (uint16_t)(1u << mirror_idx);
 
                 // Зажигаем точку на панели
                 write_arcade_leds(target_display_mask);
                 deadline_us = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
                 m_state = MIRROR_WAIT_INPUT;
                 
-                ESP_LOGI(TAG, "Round %u/%u: Light on %s side, index %u", 
-                         current_round, rounds, source_side == 0 ? "LEFT" : "RIGHT", point_idx);
+                ESP_LOGI(TAG, "Round %u/%u: LED %u -> mirror LED %u",
+                         current_round, rounds, (unsigned)(source_idx + 1), (unsigned)(mirror_idx + 1));
                 break;
             }
 
@@ -1259,8 +1281,9 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
     
     uint32_t score = 0;
     uint32_t penalties = 0;
+    bool failed_on_red = false;
 
-    uint16_t previous_buttons = 0;
+    uint16_t previous_buttons = read_arcade_buttons();
 
     while (game_running_session(GAME_STATE_TRAFFIC_LIGHT)) {
         uint16_t pressed_buttons = read_arcade_buttons();
@@ -1306,6 +1329,8 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
                     no_go_used = true;
                     current_target_mask = 0x03FF; // Все 10 светодиодов горят — «Красный свет»!
                     write_arcade_leds(current_target_mask);
+                    // Фиксируем уже зажатые кнопки, чтобы ловить только передний фронт после старта красного света.
+                    previous_buttons = pressed_buttons;
                     no_go_deadline_us = esp_timer_get_time() + 1500000;
                     tl_state = TL_NO_GO_SIGNAL;
                     ESP_LOGW(TAG, "NO-GO SIGNAL (ALL 10 LEDs)! Stop pressing!");
@@ -1346,10 +1371,14 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
                 // Режим «Стой / Не нажимай»: все 10 диодов горят ровно 1.5 секунды
                 write_arcade_leds(0x03FF);
 
-                // Если игрок по инерции нажал хоть одну кнопку во время запрета — штраф!
+                // Передний фронт (0 -> 1) во время красного света = мгновенный проигрыш.
+                // Кнопка, оставшаяся нажатой ещё до старта красного света, не штрафуется.
                 if (new_buttons != 0) {
-                    penalties += 2;
-                    ESP_LOGW(TAG, "FOUL! Pressed during NO-GO! Penalties: %u", (unsigned)penalties);
+                    penalties++;
+                    failed_on_red = true;
+                    ESP_LOGW(TAG, "FOUL! Rising edge 0x%03X during NO-GO! Instant GAME OVER!", new_buttons);
+                    tl_state = TL_GAME_OVER;
+                    break;
                 }
 
                 // Длительность сигнала No-Go вышла (1500 мс)
@@ -1366,11 +1395,25 @@ static void run_traffic_light_game(uint8_t rounds, uint32_t hit_timeout_ms, uint
             case TL_GAME_OVER: {
                 ESP_LOGI(TAG, "=== GAME OVER ===");
                 ESP_LOGI(TAG, "Successful hits: %u", (unsigned)score);
-                score_session_hits(score, score + penalties);
                 ESP_LOGI(TAG, "Total penalties: %u", (unsigned)penalties);
 
-                write_arcade_leds(0x03FF);
-                game_wait_ms(GAME_OVER_TIMEOUT_MS);
+                if (failed_on_red) {
+                    ESP_LOGW(TAG, "Lost on RED LIGHT!");
+                    score_session_hits(0, (score + penalties) > 0 ? (score + penalties) : 1);
+                    for (int i = 0; i < 3 && game_running_session(GAME_STATE_TRAFFIC_LIGHT); i++) {
+                        write_arcade_leds(0x0000);
+                        game_wait_ms(120);
+                        write_arcade_leds(0x03FF);
+                        game_wait_ms(120);
+                    }
+                    if (GAME_OVER_TIMEOUT_MS > 720) {
+                        game_wait_ms(GAME_OVER_TIMEOUT_MS - 720);
+                    }
+                } else {
+                    score_session_hits(score, score + penalties);
+                    write_arcade_leds(0x03FF);
+                    game_wait_ms(GAME_OVER_TIMEOUT_MS);
+                }
                 last_wake_time = xTaskGetTickCount();
 
                 write_arcade_leds(0x0000);

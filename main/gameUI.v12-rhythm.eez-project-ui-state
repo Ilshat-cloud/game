@@ -1,6 +1,6 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/2",
+    "selectedUserPageObject": "[gameUI.v12-rhythm.eez-project]:/userPages/0",
     "selectedActionObject": "[gameUI.v12-rhythm.eez-project]:/actions/1",
     "selectedBitmapObject": "[gameUI.v12-rhythm.eez-project]:/bitmaps/22",
     "subnavigationSelectedItems": {}
@@ -1116,7 +1116,9 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "3": {},
+          "3": {
+            "$selected": true
+          },
           "4": {},
           "5": {
             "10": {}
@@ -1195,6 +1197,7 @@
   "searchMatchWholeWord": false,
   "replaceEnabled": false,
   "replaceText": "",
+  "pageRuntimeFrontFace": true,
   "breakpoints": {},
   "watchExpressions": [],
   "showComponentDescriptions": true,
