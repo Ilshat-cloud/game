@@ -8,11 +8,12 @@
     "idf.customExtraVars": {
         "IDF_TARGET": "esp32s3"
     },
+    "C_Cpp.intelliSenseEngine": "disabled",
     "clangd.path": "C:\\Users\\user\\.espressif\\tools\\esp-clang\\esp-19.1.2_20250312\\esp-clang\\bin\\clangd.exe",
     "clangd.arguments": [
-      "--background-index",
-      "--query-driver=**",
-      "--compile-commands-dir=c:\\Users\\user\\OneDrive\\documents\\esp32\\UEDX80480043ESP32-4.3inch-Touch-Display\\examples\\esp_idf\\05_display_lvgl_port\\build"
+        "--background-index",
+        "--query-driver=**",
+        "--compile-commands-dir=${workspaceFolder}/build"
     ],
     "idf.port": "COM7",
     "idf.monitorPort": "COM7"

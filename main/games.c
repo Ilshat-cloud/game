@@ -920,7 +920,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
 
     TickType_t last_wake_time = xTaskGetTickCount();
     const TickType_t frequency = pdMS_TO_TICKS(frequency_ms);
-
+    const TickType_t start_time = pdTICKS_TO_MS(xTaskGetTickCount()); // Время старта игры в миллисекундах   
     typedef enum {
         CODE_GENERATE_NEW,
         CODE_WAIT_INPUT,
@@ -943,7 +943,6 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
         code_length = 7;
     }
 
-    uint32_t cracked_codes = 0;
     uint8_t secret_code[10] = {0};   // Уникальные кнопки кода (0..9)
     uint8_t player_input[10] = {0};  // Текущая вводимая последовательность
     uint8_t input_count = 0;
@@ -957,6 +956,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
     secret_hint_t held_hint = HINT_NONE;
     bool is_hint_hold = false;
     bool blink_on = true;
+    static uint8_t missed_blink_counter = 0;
 
     while (game_running_session(GAME_STATE_SECRET_CODE)) {
         uint16_t pressed_buttons = read_arcade_buttons();
@@ -978,7 +978,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                     int val;
                     do {
                         val = esp_random() % 10;
-                    } while (used[val]);
+                    } while (used[val]);        // Проверяем, что кнопка ещё не использовалась
                     used[val] = true;
                     secret_code[i] = (uint8_t)val;
                 }
@@ -1022,6 +1022,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                             for (int i = 0; i < code_length; i++) {
                                 if (secret_code[i] == held_btn) {
                                     held_hint = HINT_MISPLACED;
+                                    missed_blink_counter=i;
                                     break;
                                 }
                             }
@@ -1044,6 +1045,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
 
             case CODE_HOLDING: {
                 bool still_held = (pressed_buttons & (1u << held_btn)) != 0;
+                static uint8_t blink_counter = 0;
                 if (still_held) {
                     // Удержание >= 1 с — режим подсказки, текущая последовательность сбрасывается
                     if (!is_hint_hold && (now_us - press_start_us) >= SECRET_HINT_HOLD_US) {
@@ -1052,14 +1054,15 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                         for (int i = 0; i < code_length; i++) {
                             player_input[i] = 255;
                         }
-                        ESP_LOGI(TAG, "Hold >= 1s on btn %u: hint mode, sequence reset", (unsigned)held_btn);
                     }
 
                     // Пока держим: точное попадание горит ровно, не на своём месте — мигает, чужая — не горит
                     if (held_hint == HINT_EXACT) {
                         write_arcade_leds((uint16_t)(1u << held_btn));
                     } else if (held_hint == HINT_MISPLACED) {
-                        if (now_us >= blink_toggle_us) {
+                        
+                        if ((now_us >= blink_toggle_us)&&(blink_counter <(missed_blink_counter*2))) {      // Ошраничение мигнаий в зависсимости от метса кнопки в коде, чтобы знать какой он по счету в коде
+                            blink_counter++;
                             blink_toggle_us += SECRET_BLINK_US;
                             if (blink_toggle_us <= now_us) {
                                 blink_toggle_us = now_us + SECRET_BLINK_US;
@@ -1068,6 +1071,7 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                         }
                         write_arcade_leds(blink_on ? (uint16_t)(1u << held_btn) : 0x0000);
                     } else {
+                        blink_counter=0;
                         write_arcade_leds(0x0000);
                     }
                     break;
@@ -1109,8 +1113,6 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                         }
                     }
                     if (matched) {
-                        cracked_codes++;
-                        ESP_LOGI(TAG, "CODE CRACKED! Total: %lu", (unsigned long)cracked_codes);
                         c_state = CODE_WIN;
                     } else {
                         ESP_LOGI(TAG, "Sequence mismatch! Resetting.");
@@ -1143,12 +1145,14 @@ static void run_secret_code_game(uint8_t code_length, uint8_t max_inputs_per_rou
                 write_arcade_leds(0x03FF);
                 game_wait_ms(500);
                 last_wake_time = xTaskGetTickCount();
-                c_state = CODE_GAME_OVER; // TODO был бесконечный режим, нужно исправить расчет счтеа по времени.
+                c_state = CODE_GAME_OVER; 
                 break;
 
             case CODE_GAME_OVER:
-                ESP_LOGI(TAG, "=== GAME OVER === (cracked: %lu)", (unsigned long)cracked_codes);
-                score_session_hits(cracked_codes, 3);
+                
+                uint32_t elapsed_s = game_duration_sec-(uint32_t)((pdTICKS_TO_MS(xTaskGetTickCount()) - start_time)/1000);    //сколько осталось времени до конца игры
+                score_session_hits(elapsed_s, game_duration_sec); // Чем меньше времени потрачено на подбор, тем выше результат
+                ESP_LOGI(TAG, "=== GAME OVER === (cracked: %lu)", elapsed_s);
                 write_arcade_leds(0x0000);
                 game_wait_ms(GAME_OVER_TIMEOUT_MS);
                 last_wake_time = xTaskGetTickCount();
@@ -1533,7 +1537,7 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
     uint32_t max_game_ticks = (timeout_sec * 1000) / frequency_ms;
 
     bool last_button_state_pressed = false;
-
+    uint32_t start_time = pdTICKS_TO_MS(xTaskGetTickCount()); // Время старта игры в миллисекундах
     while (game_running_session(GAME_STATE_ELECTRIC_CIRCUIT)) {
         uint16_t pressed_buttons = read_arcade_buttons();
 
@@ -1603,7 +1607,6 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
                         // Проверяем, совпал ли текущий узор игрока с целевым паттерном
                         if (player_mask == target_mask) {
                             ESP_LOGI(TAG, "CIRCUIT SOLVED SUCCESSFULLY!");
-                            score_session_win(true);
                             c_state = CIRCUIT_VICTORY;
                         }
                     }
@@ -1615,6 +1618,8 @@ static void run_electric_circuit_game(uint8_t target_count, uint32_t timeout_sec
             }
 
             case CIRCUIT_VICTORY: {
+
+                score_session_hits(timeout_sec - (uint32_t)((pdTICKS_TO_MS(xTaskGetTickCount()) - start_time)/1000), timeout_sec); // Чем меньше времени потрачено на решение, тем выше результат
                 // Победное мигание
                 write_arcade_leds(0x03FF);
                 game_wait_ms(500);

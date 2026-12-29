@@ -41,10 +41,9 @@ void score_add_result(int game_state_id, int level_1based_10max, int stars_0_3, 
 uint32_t score_total_points(void);
 // Сессия текущей игры (ставится из экшенов, читается движком в GAME_OVER)
 void score_session_begin(int game_state_id, int level_1_10, uint32_t session_id);
-void score_session_hits(uint32_t got, uint32_t total); // попадания из total
+void score_session_hits(uint32_t got, uint32_t total); // попадания из total так-же оценка времени из общего количества времени в секундах
 void score_session_avgms(uint32_t avg_ms);             // средняя реакция
 void score_session_flash(uint32_t got, uint32_t total, uint32_t avg_ms);
-void score_session_win(bool win);                      // победа/поражение
 // true, если секретный уровень только что открылся (и помечаем показанным)
 bool score_secret_fresh(int game_state_id);
 

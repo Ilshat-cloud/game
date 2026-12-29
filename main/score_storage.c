@@ -240,13 +240,6 @@ void score_session_flash(uint32_t got, uint32_t total, uint32_t avg_ms) {
     score_finish_locked(pct);
     xSemaphoreGive(s_mutex);
 }
-void score_session_win(bool win) {
-    xSemaphoreTake(s_mutex, portMAX_DELAY);
-    s_result.kind = SCORE_RES_WIN;
-    s_result.win = win;
-    score_finish_locked(win ? 100 : 0);
-    xSemaphoreGive(s_mutex);
-}
 bool score_result_ready(void) {
     bool ready;
     xSemaphoreTake(s_mutex, portMAX_DELAY);
